@@ -50,9 +50,9 @@ python manage.py init_church_system
 # Idempotently import preserved reference workbook
 python manage.py import_welfare_excel reference/CLWC_Welfare_Production.xlsx
 
-# Collect static files and start development server
+# Collect static files and start development server (DEBUG=True by default locally)
 python manage.py collectstatic --noinput
-DJANGO_DEBUG=True python manage.py runserver
+python manage.py runserver
 ```
 
 ---

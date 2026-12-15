@@ -1,12 +1,14 @@
 """Production Django 5.x settings for CLWC IPHCA.
 
-Designed for Render Free Web Service (512 MB RAM) + Neon Free PostgreSQL
-(pooled DATABASE_URL at runtime, unpooled DIRECT_URL for migrations, and
-automatic SQLite fallback locally when DATABASE_URL is not configured).
+Designed for Render Free Web Service (512 MB RAM, region: frankfurt) + Neon Free PostgreSQL
+(pooled DATABASE_URL at runtime, unpooled DIRECT_URL for migrations, and automatic
+SQLite fallback locally when DATABASE_URL is not configured).
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import secrets
 import sys
@@ -20,51 +22,108 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
-def env_bool(name: str, default: bool = False) -> bool:
-    raw = os.environ.get(name)
+def env_bool(name: str, default: bool = False, environ: dict[str, str] | None = None) -> bool:
+    env = environ if environ is not None else os.environ
+    raw = env.get(name)
     if raw is None:
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-# Secure by default: DEBUG is False unless DJANGO_DEBUG=True is explicitly set
-DEBUG = env_bool("DJANGO_DEBUG", default=False)
-IS_RENDER = env_bool("RENDER", default=False)
+def parse_csv_env(name: str, default: str = "", fallback_name: str = "", environ: dict[str, str] | None = None) -> list[str]:
+    env = environ if environ is not None else os.environ
+    raw = env.get(name)
+    if raw is None and fallback_name:
+        raw = env.get(fallback_name)
+    if raw is None:
+        raw = default
+    return [item.strip() for item in raw.split(",") if item.strip()]
 
-_env_secret = os.environ.get("DJANGO_SECRET_KEY", "").strip()
-if _env_secret:
-    SECRET_KEY = _env_secret
-elif IS_RENDER and not DEBUG:
-    raise ImproperlyConfigured("DJANGO_SECRET_KEY environment variable is required on Render.")
-else:
-    # High-entropy 86-character ephemeral key for local CLI / test / check runs
-    SECRET_KEY = secrets.token_urlsafe(64)
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get(
-        "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,[::1],testserver,.onrender.com",
-    ).split(",")
-    if host.strip()
-]
+def resolve_runtime_security(environ: dict[str, str] | None = None) -> dict:
+    """Resolve DEBUG, SECRET_KEY, hosts/origins, and HTTPS cookie/redirect flags cleanly for Render vs local dev."""
+    env = environ if environ is not None else os.environ
+    is_render = env_bool("RENDER", default=False, environ=env)
 
-CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
-    for origin in os.environ.get(
+    raw_debug = env.get("DEBUG")
+    if raw_debug is None:
+        raw_debug = env.get("DJANGO_DEBUG")
+    if raw_debug is None:
+        # Local development without RENDER=true defaults to DEBUG=True; Render defaults to DEBUG=False
+        debug = not is_render
+    else:
+        debug = raw_debug.strip().lower() in {"1", "true", "yes", "on"}
+
+    raw_secret = (env.get("SECRET_KEY") or env.get("DJANGO_SECRET_KEY") or "").strip()
+    if raw_secret:
+        if len(raw_secret) >= 50 and not raw_secret.startswith("django-insecure-"):
+            secret_key = raw_secret
+        else:
+            # Deterministically expand shorter secrets (such as Render's 44-char generateValue secret)
+            # into a 128-character HMAC-SHA512 signing key shared identically across Gunicorn workers.
+            secret_key = hmac.new(
+                b"clwc-iphca-render-secret-key-derivation",
+                raw_secret.encode("utf-8"),
+                hashlib.sha512,
+            ).hexdigest()
+    elif is_render and not debug:
+        raise ImproperlyConfigured("SECRET_KEY environment variable is required when running on Render.")
+    else:
+        secret_key = secrets.token_urlsafe(64)
+
+    default_hosts = (
+        "clwc.onrender.com,.onrender.com"
+        if is_render
+        else "localhost,127.0.0.1,[::1],clwc.onrender.com,.onrender.com"
+    )
+    allowed_hosts = parse_csv_env(
+        "ALLOWED_HOSTS",
+        default=default_hosts,
+        fallback_name="DJANGO_ALLOWED_HOSTS",
+        environ=env,
+    )
+
+    default_origins = (
+        "https://*.onrender.com"
+        if is_render
+        else "http://localhost:8000,http://127.0.0.1:8000,https://*.onrender.com"
+    )
+    csrf_trusted_origins = parse_csv_env(
         "CSRF_TRUSTED_ORIGINS",
-        "https://*.onrender.com",
-    ).split(",")
-    if origin.strip()
-]
+        default=default_origins,
+        environ=env,
+    )
 
-render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
-if render_hostname:
-    if render_hostname not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(render_hostname)
-    https_origin = f"https://{render_hostname}"
-    if https_origin not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(https_origin)
+    render_hostname = env.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if render_hostname:
+        if render_hostname not in allowed_hosts:
+            allowed_hosts.append(render_hostname)
+        https_origin = f"https://{render_hostname}"
+        if https_origin not in csrf_trusted_origins:
+            csrf_trusted_origins.append(https_origin)
+
+    secure_default = not debug
+    return {
+        "IS_RENDER": is_render,
+        "DEBUG": debug,
+        "SECRET_KEY": secret_key,
+        "ALLOWED_HOSTS": allowed_hosts,
+        "CSRF_TRUSTED_ORIGINS": csrf_trusted_origins,
+        "SECURE_SSL_REDIRECT": env_bool("SECURE_SSL_REDIRECT", default=secure_default, environ=env),
+        "SESSION_COOKIE_SECURE": env_bool("SESSION_COOKIE_SECURE", default=secure_default, environ=env),
+        "CSRF_COOKIE_SECURE": env_bool("CSRF_COOKIE_SECURE", default=secure_default, environ=env),
+        "SECURE_HSTS_SECONDS": 31536000 if not debug else 0,
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS": not debug,
+        "SECURE_HSTS_PRELOAD": not debug,
+    }
+
+
+_SECURITY = resolve_runtime_security()
+IS_RENDER = _SECURITY["IS_RENDER"]
+DEBUG = _SECURITY["DEBUG"]
+SECRET_KEY = _SECURITY["SECRET_KEY"]
+ALLOWED_HOSTS = _SECURITY["ALLOWED_HOSTS"]
+CSRF_TRUSTED_ORIGINS = _SECURITY["CSRF_TRUSTED_ORIGINS"]
 
 # ---------------------------------------------------------------------------
 # Applications & Middleware
@@ -148,7 +207,9 @@ def build_database_config(
         selected_url,
         conn_max_age=0 if is_pooled_pg else 60,
         conn_health_checks=True,
-        ssl_require=not selected_url.startswith("sqlite") and "localhost" not in selected_url and "127.0.0.1" not in selected_url,
+        ssl_require=not selected_url.startswith("sqlite")
+        and "localhost" not in selected_url
+        and "127.0.0.1" not in selected_url,
     )
     if cfg.get("ENGINE") == "django.db.backends.postgresql" and is_pooled_pg:
         # PgBouncer transaction-pooling safe mode on Neon
@@ -206,16 +267,16 @@ WHITENOISE_USE_FINDERS = DEBUG
 # Security Hardening (OWASP & Django Deployment Checklist)
 # ---------------------------------------------------------------------------
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", default=not DEBUG)
-SESSION_COOKIE_SECURE = not DEBUG
-CSRF_COOKIE_SECURE = not DEBUG
+SECURE_SSL_REDIRECT = _SECURITY["SECURE_SSL_REDIRECT"]
+SESSION_COOKIE_SECURE = _SECURITY["SESSION_COOKIE_SECURE"]
+CSRF_COOKIE_SECURE = _SECURITY["CSRF_COOKIE_SECURE"]
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
-SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
-SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
-SECURE_HSTS_PRELOAD = not DEBUG
+SECURE_HSTS_SECONDS = _SECURITY["SECURE_HSTS_SECONDS"]
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _SECURITY["SECURE_HSTS_INCLUDE_SUBDOMAINS"]
+SECURE_HSTS_PRELOAD = _SECURITY["SECURE_HSTS_PRELOAD"]
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

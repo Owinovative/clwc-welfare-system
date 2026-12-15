@@ -13,7 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.welfare.models import WelfareTier, ensure_welfare_defaults
-from clwc_project.settings import build_database_config
+from clwc_project.settings import build_database_config, resolve_runtime_security
 
 from .audit import record_audit_log
 from .models import AuditLog, Dependant, Member, RoleChoices, UserProfile
@@ -39,6 +39,29 @@ class DatabaseConfigRoutingTests(TestCase):
         migrate_cfg = build_database_config(argv=["manage.py", "migrate"], environ=env)
         self.assertNotIn("-pooler", migrate_cfg["HOST"])
         self.assertFalse(migrate_cfg.get("DISABLE_SERVER_SIDE_CURSORS", False))
+
+    def test_local_vs_render_security_and_csv_hosts_origins(self):
+        local_sec = resolve_runtime_security(environ={})
+        self.assertTrue(local_sec["DEBUG"])
+        self.assertFalse(local_sec["SECURE_SSL_REDIRECT"])
+        self.assertFalse(local_sec["SESSION_COOKIE_SECURE"])
+        self.assertFalse(local_sec["CSRF_COOKIE_SECURE"])
+
+        render_sec = resolve_runtime_security(
+            environ={
+                "RENDER": "true",
+                "SECRET_KEY": "test-secret-key-for-deploy-check-1234567890",
+                "ALLOWED_HOSTS": "clwc.onrender.com,.onrender.com",
+                "CSRF_TRUSTED_ORIGINS": "https://*.onrender.com",
+            }
+        )
+        self.assertFalse(render_sec["DEBUG"])
+        self.assertTrue(render_sec["SECURE_SSL_REDIRECT"])
+        self.assertTrue(render_sec["SESSION_COOKIE_SECURE"])
+        self.assertTrue(render_sec["CSRF_COOKIE_SECURE"])
+        self.assertEqual(render_sec["ALLOWED_HOSTS"], ["clwc.onrender.com", ".onrender.com"])
+        self.assertEqual(render_sec["CSRF_TRUSTED_ORIGINS"], ["https://*.onrender.com"])
+        self.assertGreaterEqual(len(render_sec["SECRET_KEY"]), 50)
 
 
 class DirectoryAndAuditTests(TestCase):

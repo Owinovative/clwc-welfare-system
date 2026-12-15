@@ -13,8 +13,10 @@ python manage.py collectstatic --noinput
 # Run migrations over unpooled Neon DIRECT_URL (or SQLite locally)
 python manage.py migrate --noinput
 
-# Idempotently initialize church RBAC roles, defaults, and superuser
-python manage.py init_church_system
+# Idempotently initialize RBAC roles/defaults and superuser when credentials are present
+if [ -n "${DJANGO_SUPERUSER_EMAIL:-}" ] && [ -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]; then
+  python manage.py init_church_system
+fi
 
 # Idempotently seed settings/records from preserved reference workbook if present
 if [ -f "reference/CLWC_Welfare_Production.xlsx" ]; then

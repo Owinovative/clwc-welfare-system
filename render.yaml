@@ -1,6 +1,7 @@
 services:
   - type: web
-    name: clwc-iphca-treasury
+    name: clwc
+    region: frankfurt
     runtime: python
     plan: free
     buildCommand: "./build.sh"
@@ -9,12 +10,14 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
-      - key: DJANGO_SECRET_KEY
-        generateValue: true
-      - key: DJANGO_DEBUG
+      - key: DEBUG
         value: "False"
-      - key: SECURE_SSL_REDIRECT
-        value: "True"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: "clwc.onrender.com,.onrender.com"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://*.onrender.com"
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL
@@ -25,3 +28,11 @@ services:
         sync: false
       - key: DJANGO_SUPERUSER_PASSWORD
         sync: false
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SESSION_COOKIE_SECURE
+        value: "True"
+      - key: CSRF_COOKIE_SECURE
+        value: "True"
+      - key: WEB_CONCURRENCY
+        value: "2"
