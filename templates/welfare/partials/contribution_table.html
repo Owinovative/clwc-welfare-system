@@ -52,10 +52,9 @@
           {% endif %}
         </tr>
       {% empty %}
-        <tr>
-          <td colspan="11" class="px-4 py-8 text-center text-slate-500">No welfare contributions recorded yet.</td>
-        </tr>
+        <tr><td colspan="11" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No contributions match these filters." can_add=perm_finances action_label="Record contribution" action_drawer="contribution-entry-drawer" %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% include "partials/_pagination.html" %}

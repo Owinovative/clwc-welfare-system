@@ -13,6 +13,13 @@ from django.views.decorators.http import require_POST
 
 from apps.core.audit import diff_snapshots, record_audit_log, snapshot_instance
 from apps.core.models import AuditLog, Member, RoleChoices
+from apps.core.pagination import (
+    has_active_filters,
+    is_htmx_fragment,
+    paginate,
+    redirect_after_form,
+    render_form_error,
+)
 from apps.core.permissions import can_manage_finances, can_manage_settings, role_required
 
 from .exports import (
@@ -86,21 +93,20 @@ def welfare_dashboard_view(request) -> HttpResponse:
                 request=request,
             )
             messages.success(request, "Updated real-world Welfare statement reconciliation balances.")
-            return redirect("welfare:dashboard")
+            return redirect_after_form(request, "welfare:dashboard")
     else:
         recon_form = WelfareReconciliationForm(instance=cfg)
 
     snap = compute_welfare_dashboard_snapshot()
-    return render(
-        request,
-        "welfare/dashboard.html",
-        {
+    ctx = {
             "active_nav": "welfare_dashboard",
             "fund_context": "WELFARE",
             "snap": snap,
             "recon_form": recon_form,
-        },
-    )
+        }
+    if request.method == "POST" and recon_form.errors:
+        return render_form_error(request, "welfare/dashboard.html", ctx, "welfare-reconciliation-form")
+    return render(request, "welfare/dashboard.html", ctx)
 
 
 @login_required
@@ -150,7 +156,7 @@ def contributions_view(request) -> HttpResponse:
                 request,
                 f"Recorded receipt {contrib.receipt_no} for {contrib.member.full_name} (KES {contrib.total_paid_kes:,.2f}).",
             )
-            return redirect("welfare:contributions")
+            return redirect_after_form(request, "welfare:contributions")
     else:
         form = WelfareContributionForm(default_recorder=_actor_label(request.user))
 
@@ -174,7 +180,8 @@ def contributions_view(request) -> HttpResponse:
             | Q(transaction_ref__icontains=q)
         )
 
-    contributions = list(qs.order_by("-payment_date", "-id")[:300])
+    page_obj, per_page = paginate(request, qs.order_by("-payment_date", "-id"))
+    contributions = page_obj.object_list
     for item in contributions:
         item.computed_status = item.compute_payment_status(cfg)
 
@@ -205,8 +212,13 @@ def contributions_view(request) -> HttpResponse:
         "month_filter": month_filter,
         "method_filter": method_filter,
         "hygiene_filter": hygiene_filter,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
     }
-    if request.headers.get("HX-Request"):
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "welfare/contributions.html", ctx, "contribution-entry-form")
+    if is_htmx_fragment(request):
         return render(request, "welfare/partials/contribution_table.html", ctx)
     return render(request, "welfare/contributions.html", ctx)
 
@@ -274,25 +286,50 @@ def mmf_treasury_view(request) -> HttpResponse:
                 request=request,
             )
             messages.success(request, f"Posted {txn.txn_type} ({txn.reference}: KES {txn.amount_kes:,.2f}).")
-            return redirect("welfare:mmf")
+            return redirect_after_form(request, "welfare:mmf")
     else:
         form = MMFTransactionForm(default_approver=_actor_label(request.user))
 
     rows, has_negative, current_balance = get_mmf_ledger_with_running_balance()
+    q = (request.GET.get("q") or "").strip()
+    type_filter = (request.GET.get("type") or "").strip()
+    month_filter = (request.GET.get("month") or "").strip()
+    if type_filter:
+        rows = [row for row in rows if row.txn.txn_type == type_filter]
+    if month_filter:
+        rows = [row for row in rows if row.txn.txn_date.strftime("%Y-%m") == month_filter]
+    if q:
+        needle = q.casefold()
+        rows = [
+            row
+            for row in rows
+            if needle in row.txn.reference.casefold()
+            or needle in row.txn.txn_type.casefold()
+            or needle in row.txn.approved_by.casefold()
+            or needle in row.txn.notes.casefold()
+        ]
+    page_obj, per_page = paginate(request, list(reversed(rows)))
     snap = compute_welfare_dashboard_snapshot()
-    return render(
-        request,
-        "welfare/mmf_treasury.html",
-        {
+    ctx = {
             "active_nav": "welfare_mmf",
             "fund_context": "WELFARE",
             "form": form,
-            "rows": list(reversed(rows)),  # newest on top while preserving exact chronological running balance
+            "rows": page_obj.object_list,  # running balances are computed on the complete chronological ledger
             "has_negative": has_negative,
             "current_balance": current_balance,
             "snap": snap,
-        },
-    )
+            "q": q,
+            "type_filter": type_filter,
+            "month_filter": month_filter,
+            "page_obj": page_obj,
+            "per_page": per_page,
+            "filters_active": has_active_filters(request),
+        }
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "welfare/mmf_treasury.html", ctx, "mmf-entry-form")
+    if is_htmx_fragment(request):
+        return render(request, "welfare/partials/mmf_table.html", ctx)
+    return render(request, "welfare/mmf_treasury.html", ctx)
 
 
 @login_required
@@ -359,7 +396,7 @@ def disbursements_view(request) -> HttpResponse:
                 request,
                 f"Recorded disbursement {disb.event_id} ({disb.expense_category}: KES {disb.amount_kes:,.2f}).",
             )
-            return redirect("welfare:disbursements")
+            return redirect_after_form(request, "welfare:disbursements")
     else:
         form = WelfareDisbursementForm(default_approver=_actor_label(request.user))
 
@@ -377,12 +414,17 @@ def disbursements_view(request) -> HttpResponse:
             | Q(receipt_ref__icontains=q)
         )
 
-    rows, over_cap_count = get_disbursements_with_cap_check(settings_obj=cfg, queryset=qs)
+    category_filter = (request.GET.get("category") or "").strip()
+    month_filter = (request.GET.get("month") or "").strip()
+    if category_filter:
+        qs = qs.filter(expense_category=category_filter)
+    if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
+        qs = qs.filter(disbursement_date__year=int(month_filter[:4]), disbursement_date__month=int(month_filter[5:]))
+    all_rows, over_cap_count = get_disbursements_with_cap_check(settings_obj=cfg, queryset=qs)
+    page_obj, per_page = paginate(request, all_rows)
+    rows = page_obj.object_list
     snap = compute_welfare_dashboard_snapshot()
-    return render(
-        request,
-        "welfare/disbursements.html",
-        {
+    ctx = {
             "active_nav": "welfare_disbursements",
             "fund_context": "WELFARE",
             "settings": cfg,
@@ -392,8 +434,18 @@ def disbursements_view(request) -> HttpResponse:
             "snap": snap,
             "q": q,
             "fund_filter": fund_filter,
-        },
-    )
+            "category_filter": category_filter,
+            "month_filter": month_filter,
+            "categories": WelfareDisbursement.objects.values_list("expense_category", flat=True).distinct().order_by("expense_category"),
+            "page_obj": page_obj,
+            "per_page": per_page,
+            "filters_active": has_active_filters(request),
+        }
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "welfare/disbursements.html", ctx, "disbursement-entry-form")
+    if is_htmx_fragment(request):
+        return render(request, "welfare/partials/disbursement_table.html", ctx)
+    return render(request, "welfare/disbursements.html", ctx)
 
 
 @login_required
@@ -460,18 +512,22 @@ def eligibility_view(request) -> HttpResponse:
         "total_arrears_kes": sum((r.arrears_kes for r in all_rows), start=0),
     }
 
+    page_obj, per_page = paginate(request, filtered_rows)
     ctx = {
         "active_nav": "welfare_eligibility",
         "fund_context": "WELFARE",
         "settings": cfg,
-        "rows": filtered_rows,
+        "rows": page_obj.object_list,
         "tiers": WelfareTier.objects.all(),
         "kpis": kpis,
         "q": q,
         "tier_filter": tier_filter,
         "status_filter": status_filter,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
     }
-    if request.headers.get("HX-Request"):
+    if is_htmx_fragment(request):
         return render(request, "welfare/partials/eligibility_table.html", ctx)
     return render(request, "welfare/eligibility.html", ctx)
 
@@ -502,10 +558,7 @@ def member_statement_view(request) -> HttpResponse:
         for c in contributions:
             c.computed_status = c.compute_payment_status(cfg)
 
-    return render(
-        request,
-        "welfare/member_statement.html",
-        {
+    ctx = {
             "active_nav": "welfare_statement",
             "fund_context": "WELFARE",
             "settings": cfg,
@@ -515,8 +568,13 @@ def member_statement_view(request) -> HttpResponse:
             "dependants": dependants,
             "contributions": contributions,
             "today": timezone.localdate(),
-        },
-    )
+        }
+    response = render(request, "welfare/member_statement.html", ctx)
+    if is_htmx_fragment(request):
+        response["HX-Reselect"] = "#member-statement-preview"
+        response["HX-Retarget"] = "#member-statement-preview"
+        response["HX-Reswap"] = "outerHTML"
+    return response
 
 
 @login_required
@@ -594,7 +652,7 @@ def settings_view(request) -> HttpResponse:
         elif form_type == "tier":
             tier_obj = get_object_or_404(WelfareTier, pk=request.POST.get("tier_id"))
             before = snapshot_instance(tier_obj, ["monthly_rate_kes", "group_rep", "notes"])
-            t_form = WelfareTierForm(request.POST, instance=tier_obj)
+            t_form = WelfareTierForm(request.POST, instance=tier_obj, prefix=f"tier-{tier_obj.pk}")
             if t_form.is_valid():
                 updated = t_form.save()
                 diff = diff_snapshots(before, snapshot_instance(updated, ["monthly_rate_kes", "group_rep", "notes"]))
@@ -625,7 +683,7 @@ def settings_view(request) -> HttpResponse:
                 messages.success(request, f"Added lookup option '{opt.value}' under {opt.get_category_display()}.")
                 return redirect("welfare:settings")
 
-    tier_forms = [(t, WelfareTierForm(instance=t)) for t in tiers]
+    tier_forms = [(t, WelfareTierForm(instance=t, prefix=f"tier-{t.pk}")) for t in tiers]
     lookups_by_cat = []
     for cat_val, cat_label in LookupOption.Category.choices:
         opts = list(LookupOption.objects.filter(category=cat_val).order_by("sort_order", "value"))

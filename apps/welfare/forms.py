@@ -18,10 +18,10 @@ from .models import (
 )
 
 INPUT_CLS = (
-    "w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 "
+    "w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 "
     "focus:border-[#7E1315] focus:outline-none focus:ring-1 focus:ring-[#7E1315]"
 )
-CHECKBOX_CLS = "h-4 w-4 rounded border-slate-300 text-[#7E1315] focus:ring-[#7E1315]"
+CHECKBOX_CLS = "h-4 w-4 rounded border-[#E5E7EB] text-[#7E1315] focus:ring-[#7E1315]"
 
 
 class WelfareContributionForm(forms.ModelForm):

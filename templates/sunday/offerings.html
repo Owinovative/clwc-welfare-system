@@ -2,14 +2,12 @@
 {% load clwc_tags %}
 {% block title %}Per-Sunday Bulk Service Offerings - CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded p-5">
-  <h1 class="font-serif-display text-xl font-bold text-slate-900">Per-Sunday Bulk Service Offerings</h1>
-  <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-    Aggregate Sunday service collections (Offertory, Love Offerings, Thanksgiving) with enforced Cash + M-PESA/Bank channel reconciliation and dual-usher verification.
-  </p>
+<div class="page-heading page-heading-b">
+  <div class="page-heading-copy"><div class="page-title-line"><h1>Sunday offerings</h1><span class="page-state page-state-b">Fund B</span></div></div>
+  {% if perm_sunday_services %}<button type="button" class="entry-action" data-open-drawer="offering-entry-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log offering</button>{% endif %}
 </div>
 
-<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+<div class="bg-white border border-[#E5E7EB] rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
   <div class="p-4">
     <div class="text-xs text-slate-500 font-medium">Sunday Offertory</div>
     <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_offertory_kes|kes }}</div>
@@ -29,14 +27,17 @@
 </div>
 
 {% if perm_sunday_services %}
-<section class="bg-white border border-slate-300 rounded">
+<dialog id="offering-entry-drawer" data-entry-drawer aria-labelledby="offering-entry-title">
+  <div class="drawer-heading"><h2 id="offering-entry-title">Log Sunday offering</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-content">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-sm font-bold text-slate-900">Record Sunday Service Offering</h2>
     <span id="live-split-status" class="text-xs font-semibold text-slate-600 num-tabular">
       Cash + M-PESA/Bank must equal Offertory + Love + Thanksgiving
     </span>
   </div>
-  <form method="post" class="p-5 space-y-4" oninput="updateSundaySplitCheck()">
+  <form id="offering-entry-form" method="post" hx-post="{% url 'sunday:offerings' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4" oninput="updateSundaySplitCheck()">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
@@ -104,12 +105,14 @@
       </div>
       <div class="flex items-end justify-end">
         <button type="submit" class="rounded bg-[#0F6A52] px-5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
-          Save Service Offering
+          <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>Save offering
         </button>
       </div>
     </div>
   </form>
 </section>
+  </div>
+</dialog>
 <script>
 function updateSundaySplitCheck() {
   const num = (id) => parseFloat(document.getElementById(id)?.value || "0") || 0;
@@ -133,48 +136,15 @@ document.addEventListener("DOMContentLoaded", updateSundaySplitCheck);
 </script>
 {% endif %}
 
-<section class="bg-white border border-slate-300 rounded overflow-x-auto">
-  <table class="w-full text-left text-xs num-tabular">
-    <thead class="bg-[#142033] text-white">
-      <tr>
-        <th class="px-3.5 py-2.5 font-semibold">Service Code</th>
-        <th class="px-3.5 py-2.5 font-semibold">Date</th>
-        <th class="px-3.5 py-2.5 font-semibold">Type</th>
-        <th class="px-3.5 py-2.5 font-semibold text-right">Att.</th>
-        <th class="px-3.5 py-2.5 font-semibold text-right">Offertory</th>
-        <th class="px-3.5 py-2.5 font-semibold text-right">Love Off.</th>
-        <th class="px-3.5 py-2.5 font-semibold text-right">Thanksgiving</th>
-        <th class="px-3.5 py-2.5 font-semibold text-right">Total</th>
-        <th class="px-3.5 py-2.5 font-semibold text-right">Cash / Digital</th>
-        <th class="px-3.5 py-2.5 font-semibold">Verified Counters</th>
-        {% if perm_sunday_services %}<th class="px-3.5 py-2.5 font-semibold text-right">Edit</th>{% endif %}
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-200">
-      {% for s in services %}
-        <tr class="hover:bg-slate-50">
-          <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ s.service_code }}</td>
-          <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ s.service_date|date:"Y-m-d" }}</td>
-          <td class="px-3.5 py-2.5 font-medium">{{ s.service_type }}</td>
-          <td class="px-3.5 py-2.5 text-right">{{ s.attendance_count|default:"-" }}</td>
-          <td class="px-3.5 py-2.5 text-right">{{ s.offertory_kes|kes }}</td>
-          <td class="px-3.5 py-2.5 text-right">{{ s.love_offering_kes|kes }}</td>
-          <td class="px-3.5 py-2.5 text-right">{{ s.thanksgiving_kes|kes }}</td>
-          <td class="px-3.5 py-2.5 text-right font-bold text-[#0F6A52]">{{ s.total_offering_kes|kes }}</td>
-          <td class="px-3.5 py-2.5 text-right text-slate-600 whitespace-nowrap">{{ s.cash_amount_kes|kes }} / {{ s.mpesa_bank_amount_kes|kes }}</td>
-          <td class="px-3.5 py-2.5 text-slate-700">{{ s.counted_by_primary }} &amp; {{ s.counted_by_secondary }}</td>
-          {% if perm_sunday_services %}
-            <td class="px-3.5 py-2.5 text-right">
-              <a href="{% url 'sunday:offering_edit' s.pk %}" class="font-semibold text-[#0F6A52] hover:underline">Edit</a>
-            </td>
-          {% endif %}
-        </tr>
-      {% empty %}
-        <tr>
-          <td colspan="11" class="px-4 py-8 text-center text-slate-500">No Sunday service offerings posted yet.</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<section class="bg-white border border-[#E5E7EB] rounded overflow-hidden">
+  <form method="get" hx-get="{% url 'sunday:offerings' %}" hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton" hx-trigger="submit, input changed delay:300ms, search, change" class="filter-bar">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search service, counter, or batch ref..." aria-label="Search service offerings">
+    <select name="service_type" aria-label="Service type"><option value="">All service types</option>{% for value, label in form.fields.service_type.choices %}<option value="{{ value }}" {% if type_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <input type="month" name="month" value="{{ month_filter }}" aria-label="Filter month">
+    <select name="per_page" aria-label="Rows per page"><option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option></select>
+    <button type="submit" class="filter-apply">Apply</button>
+    {% if filters_active %}<a class="filter-reset" href="{% url 'sunday:offerings' %}">Reset</a>{% endif %}
+  </form>
+  <div class="table-region"><div id="ledger-table-content" aria-live="polite">{% include "sunday/partials/offering_table.html" %}</div>{% include "partials/_table_skeleton.html" %}</div>
 </section>
 {% endblock %}

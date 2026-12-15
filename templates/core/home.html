@@ -1,38 +1,36 @@
 {% extends "base.html" %}
 {% load clwc_tags %}
-{% block title %}Stewardship Overview - CLWC IPHCA{% endblock %}
+{% block title %}Stewardship overview · CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="bg-white border border-slate-300 border-t-4 border-t-[#142033] rounded p-5 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="font-serif-display text-xl sm:text-2xl font-bold text-slate-900">
-      Christian Life Worship Centre (IPHCA) Financial Stewardship
-    </h1>
-    <p class="text-sm text-slate-600 mt-0.5">
-      Two strictly ring-fenced church funds with exact KES decimal accounting and immutable audit logging.
-    </p>
+<div class="page-heading page-heading-shared">
+  <div class="page-heading-copy">
+    <div class="page-title-line">
+      <h1>Stewardship overview</h1>
+      <span class="page-state page-state-shared">Two funds</span>
+    </div>
   </div>
-  <div class="flex flex-wrap gap-2">
-    <a href="{% url 'core:members' %}" class="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-      Members &amp; Congregants
+  <div class="page-actions">
+    <a href="{% url 'core:members' %}" class="rounded border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+      Members
     </a>
-    <a href="{% url 'core:audit_logs' %}" class="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-      Audit Trail
+    <a href="{% url 'core:audit_logs' %}" class="rounded border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+      Audit log
     </a>
   </div>
 </div>
 
 <!-- Side-by-Side Ring-Fenced Funds -->
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
 
   <!-- PILLAR A: CHURCH WELFARE & MMF -->
-  <section class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded flex flex-col justify-between">
+  <section class="bg-white border border-[#E5E7EB] border-t border-t-[#F4D0D0] rounded h-full min-w-0 flex flex-col justify-between">
     <div>
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
         <div>
           <span class="inline-block rounded bg-[#7E1315] px-2 py-0.5 text-[11px] font-semibold text-white mb-1">
-            Ring-Fenced Fund A
+            Fund A
           </span>
-          <h2 class="font-serif-display text-lg font-bold text-slate-900">Church Welfare &amp; MMF Treasury</h2>
+          <h2 class="font-serif-display text-lg font-bold text-slate-900">Welfare &amp; MMF</h2>
         </div>
         <span class="rounded px-2.5 py-1 text-xs font-semibold num-tabular {% if welfare.health_score == 6 %}badge-green{% else %}badge-red{% endif %}">
           Health {{ welfare.health_score }}/6
@@ -79,26 +77,26 @@
 
     <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
       <a href="{% url 'welfare:dashboard' %}" class="rounded bg-[#7E1315] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
-        Open Welfare Dashboard
+        Welfare dashboard
       </a>
-      <a href="{% url 'welfare:contributions' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Record Contribution
+      <a href="{% url 'welfare:contributions' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Contributions
       </a>
-      <a href="{% url 'welfare:statement' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Member Statement
+      <a href="{% url 'welfare:statement' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Member statement
       </a>
     </div>
   </section>
 
   <!-- PILLAR B: SUNDAY SERVICE & GENERAL MAINTENANCE -->
-  <section class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded flex flex-col justify-between">
+  <section class="bg-white border border-[#E5E7EB] border-t border-t-[#BCE6D5] rounded h-full min-w-0 flex flex-col justify-between">
     <div>
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
         <div>
           <span class="inline-block rounded bg-[#0F6A52] px-2 py-0.5 text-[11px] font-semibold text-white mb-1">
-            Ring-Fenced Fund B
+            Fund B
           </span>
-          <h2 class="font-serif-display text-lg font-bold text-slate-900">Sunday Service &amp; Church Maintenance</h2>
+          <h2 class="font-serif-display text-lg font-bold text-slate-900">Sunday &amp; maintenance</h2>
         </div>
         <span class="rounded px-2.5 py-1 text-xs font-semibold num-tabular {% if not sunday.has_float_variance %}badge-green{% else %}badge-amber{% endif %}">
           {% if not sunday.has_float_variance %}Float Balanced{% else %}Check Float{% endif %}
@@ -142,23 +140,23 @@
 
     <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
       <a href="{% url 'sunday:dashboard' %}" class="rounded bg-[#0F6A52] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
-        Open Maintenance Dashboard
+        Fund B dashboard
       </a>
-      <a href="{% url 'sunday:tithes' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Record Tithe
+      <a href="{% url 'sunday:tithes' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Tithes
       </a>
-      <a href="{% url 'sunday:offerings' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Record Sunday Service
+      <a href="{% url 'sunday:offerings' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Sunday offerings
       </a>
     </div>
   </section>
 </div>
 
 <!-- Recent Immutable Audit Trail -->
-<section class="bg-white border border-slate-300 rounded">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-    <h2 class="text-sm font-bold text-slate-900">Recent Immutable Audit Trail</h2>
-    <a href="{% url 'core:audit_logs' %}" class="text-xs font-semibold text-[#7E1315] hover:underline">View full audit register</a>
+    <h2 class="text-sm font-bold text-slate-900">Recent audit activity</h2>
+    <a href="{% url 'core:audit_logs' %}" class="text-xs font-semibold text-[#7E1315] hover:underline">Open audit log</a>
   </div>
   <div class="overflow-x-auto">
     <table class="w-full text-left text-xs num-tabular">
@@ -186,7 +184,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="5" class="px-4 py-6 text-center text-slate-500">No audit trail entries recorded yet.</td>
+            <td colspan="5" class="empty-table-cell">{% url 'core:audit_logs' as audit_url %}{% include "partials/_empty_table_state.html" with message="No audit entries recorded yet." can_add=True action_label="Open audit log" action_url=audit_url %}</td>
           </tr>
         {% endfor %}
       </tbody>

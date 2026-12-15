@@ -2,16 +2,12 @@
 {% load clwc_tags %}
 {% block title %}General Church Maintenance &amp; Operations Expenditure - CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded p-5 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="font-serif-display text-xl font-bold text-slate-900">General Church Maintenance &amp; Operations Expenditure</h1>
-    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-      Sanctuary upkeep, utilities, sound &amp; media, grounds, pastoral ministry, and administrative expenses funded by Sunday &amp; General Church income.
-    </p>
-  </div>
+<div class="page-heading page-heading-b">
+  <div class="page-heading-copy"><div class="page-title-line"><h1>Maintenance expenses</h1><span class="page-state page-state-b">Fund B</span></div></div>
+  {% if perm_finances %}<button type="button" class="entry-action" data-open-drawer="expense-entry-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Record expense</button>{% endif %}
 </div>
 
-<div class="bg-white border border-slate-300 rounded grid grid-cols-3 divide-x divide-slate-200 num-tabular">
+<div class="bg-white border border-[#E5E7EB] rounded grid grid-cols-3 divide-x divide-slate-200 num-tabular">
   <div class="p-4">
     <div class="text-xs text-slate-500 font-medium">Gross Sunday Income</div>
     <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.gross_sunday_income_kes|kes }}</div>
@@ -27,11 +23,14 @@
 </div>
 
 {% if perm_finances %}
-<section class="bg-white border border-slate-300 rounded">
+<dialog id="expense-entry-drawer" data-entry-drawer aria-labelledby="expense-entry-title">
+  <div class="drawer-heading"><h2 id="expense-entry-title">Record maintenance expense</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-content">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
     <h2 class="text-sm font-bold text-slate-900">Record Maintenance / Operations Expense Voucher</h2>
   </div>
-  <form method="post" class="p-5 space-y-4">
+  <form id="expense-entry-form" method="post" hx-post="{% url 'sunday:expenses' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4">
     {% csrf_token %}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div>
@@ -75,66 +74,26 @@
       </div>
       <div class="flex items-end justify-end">
         <button type="submit" class="rounded bg-[#0F6A52] px-5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
-          Record Expense Voucher
+          <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>Record expense
         </button>
       </div>
     </div>
   </form>
 </section>
+  </div>
+</dialog>
 {% endif %}
 
-<section class="bg-white border border-slate-300 rounded">
-  <form method="get" class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-3">
-    <input type="search" name="q" value="{{ q }}" placeholder="Search voucher, vendor, or description..."
-           class="flex-1 min-w-[220px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
-    <select name="category" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
-      <option value="">All Categories</option>
-      {% for val, lbl in categories %}
-        <option value="{{ val }}" {% if cat_filter == val %}selected{% endif %}>{{ lbl }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="rounded bg-[#142033] px-4 py-1.5 text-xs font-semibold text-white">Filter</button>
+<section class="bg-white border border-[#E5E7EB] rounded overflow-hidden">
+  <form method="get" hx-get="{% url 'sunday:expenses' %}" hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton" hx-trigger="submit, input changed delay:300ms, search, change" class="filter-bar">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search voucher, vendor, or description..." aria-label="Search expenses">
+    <select name="category" aria-label="Expense category"><option value="">All categories</option>{% for val, lbl in categories %}<option value="{{ val }}" {% if cat_filter == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}</select>
+    <select name="method" aria-label="Payment method"><option value="">All methods</option><option value="M-PESA" {% if method_filter == 'M-PESA' %}selected{% endif %}>M-PESA</option><option value="Cash" {% if method_filter == 'Cash' %}selected{% endif %}>Cash</option><option value="Bank Transfer" {% if method_filter == 'Bank Transfer' %}selected{% endif %}>Bank transfer</option></select>
+    <input type="month" name="month" value="{{ month_filter }}" aria-label="Filter month">
+    <select name="per_page" aria-label="Rows per page"><option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option></select>
+    <button type="submit" class="filter-apply">Apply</button>
+    {% if filters_active %}<a class="filter-reset" href="{% url 'sunday:expenses' %}">Reset</a>{% endif %}
   </form>
-
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-xs num-tabular">
-      <thead class="bg-[#0F6A52] text-white">
-        <tr>
-          <th class="px-3.5 py-2.5 font-semibold">Voucher No</th>
-          <th class="px-3.5 py-2.5 font-semibold">Date</th>
-          <th class="px-3.5 py-2.5 font-semibold">Category</th>
-          <th class="px-3.5 py-2.5 font-semibold">Payee / Vendor</th>
-          <th class="px-3.5 py-2.5 font-semibold">Description</th>
-          <th class="px-3.5 py-2.5 font-semibold">Method / Ref</th>
-          <th class="px-3.5 py-2.5 font-semibold text-right">Amount (KES)</th>
-          <th class="px-3.5 py-2.5 font-semibold">Approved By</th>
-          {% if perm_finances %}<th class="px-3.5 py-2.5 font-semibold text-right">Edit</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-200">
-        {% for e in expenses %}
-          <tr class="hover:bg-slate-50">
-            <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ e.voucher_no }}</td>
-            <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ e.expense_date|date:"Y-m-d" }}</td>
-            <td class="px-3.5 py-2.5 font-medium text-slate-800">{{ e.category }}</td>
-            <td class="px-3.5 py-2.5 font-semibold text-slate-900">{{ e.payee_vendor }}</td>
-            <td class="px-3.5 py-2.5 text-slate-700">{{ e.description }}</td>
-            <td class="px-3.5 py-2.5 whitespace-nowrap">{{ e.payment_method }} {% if e.transaction_ref %}({{ e.transaction_ref }}){% endif %}</td>
-            <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">{{ e.amount_kes|kes }}</td>
-            <td class="px-3.5 py-2.5 text-slate-600">{{ e.approved_by }}</td>
-            {% if perm_finances %}
-              <td class="px-3.5 py-2.5 text-right">
-                <a href="{% url 'sunday:expense_edit' e.pk %}" class="font-semibold text-[#0F6A52] hover:underline">Edit</a>
-              </td>
-            {% endif %}
-          </tr>
-        {% empty %}
-          <tr>
-            <td colspan="9" class="px-4 py-8 text-center text-slate-500">No general church maintenance expenses posted yet.</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <div class="table-region"><div id="ledger-table-content" aria-live="polite">{% include "sunday/partials/expense_table.html" %}</div>{% include "partials/_table_skeleton.html" %}</div>
 </section>
 {% endblock %}

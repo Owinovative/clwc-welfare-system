@@ -1,7 +1,7 @@
 {% load clwc_tags %}
 <div class="overflow-x-auto">
   <table class="w-full text-left text-xs num-tabular">
-    <thead class="bg-[#142033] text-white">
+    <thead class="bg-[#0F172A] text-white">
       <tr>
         <th class="px-3.5 py-2.5 font-semibold">Member ID</th>
         <th class="px-3.5 py-2.5 font-semibold">Full Name</th>
@@ -73,12 +73,9 @@
           </td>
         </tr>
       {% empty %}
-        <tr>
-          <td colspan="9" class="px-4 py-8 text-center text-slate-500">
-            No members or congregants match the current filter.
-          </td>
-        </tr>
+        <tr><td colspan="9" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No members match these filters." can_add=perm_members action_label="Add member" action_drawer="member-entry-drawer" %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% include "partials/_pagination.html" %}

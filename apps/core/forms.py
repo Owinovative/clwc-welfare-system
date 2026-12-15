@@ -10,10 +10,10 @@ from apps.welfare.models import WelfareTier, get_lookup_choices
 from .models import Dependant, Member, RoleChoices, UserProfile
 
 INPUT_CLS = (
-    "w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 "
+    "w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 "
     "focus:border-[#7E1315] focus:outline-none focus:ring-1 focus:ring-[#7E1315]"
 )
-CHECKBOX_CLS = "h-4 w-4 rounded border-slate-300 text-[#7E1315] focus:ring-[#7E1315]"
+CHECKBOX_CLS = "h-4 w-4 rounded border-[#E5E7EB] text-[#7E1315] focus:ring-[#7E1315]"
 
 
 class EmailOrUsernameLoginForm(forms.Form):
@@ -170,7 +170,7 @@ class StaffAccountForm(forms.Form):
     title = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={"class": INPUT_CLS}))
     password = forms.CharField(
         min_length=10,
-        widget=forms.PasswordInput(attrs={"class": INPUT_CLS, "placeholder": "Min 10 characters"}),
+        widget=forms.PasswordInput(attrs={"class": INPUT_CLS, "placeholder": "Min 10 characters", "autocomplete": "new-password"}),
     )
 
     def clean_username(self):

@@ -34,10 +34,9 @@
           </td>
         </tr>
       {% empty %}
-        <tr>
-          <td colspan="8" class="px-4 py-8 text-center text-slate-500">No per-person tithe receipts recorded yet.</td>
-        </tr>
+        <tr><td colspan="8" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No tithes match these filters." can_add=perm_finances action_label="Record tithe" action_drawer="tithe-entry-drawer" %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% include "partials/_pagination.html" %}

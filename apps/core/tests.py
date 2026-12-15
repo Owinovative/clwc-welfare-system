@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -12,7 +13,8 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.welfare.models import WelfareTier, ensure_welfare_defaults
+from apps.sunday.models import SundayServiceOffering
+from apps.welfare.models import WelfareContribution, WelfareTier, ensure_welfare_defaults
 from clwc_project.settings import build_database_config, resolve_runtime_security
 
 from .audit import record_audit_log
@@ -333,6 +335,10 @@ class FullWebUIAndExportHTTPTests(TestCase):
                 resp = self.client.get(url, secure=True)
                 self.assertEqual(resp.status_code, 200)
 
+        settings_resp = self.client.get(reverse("welfare:settings"), secure=True)
+        setting_ids = re.findall(rb'\bid="([^"]+)"', settings_resp.content)
+        self.assertEqual(len(setting_ids), len(set(setting_ids)), "Welfare settings must not render duplicate element IDs.")
+
         # HTMX partial requests
         for hx_url in (
             reverse("core:members"),
@@ -344,3 +350,246 @@ class FullWebUIAndExportHTTPTests(TestCase):
             with self.subTest(hx_url=hx_url):
                 resp = self.client.get(hx_url, HTTP_HX_REQUEST="true", secure=True)
                 self.assertEqual(resp.status_code, 200)
+
+    def test_welfare_tier_settings_forms_have_unique_ids_and_save_with_prefix(self):
+        self.client.force_login(self.admin)
+        tier = WelfareTier.objects.get(name="Men")
+        response = self.client.get(reverse("welfare:settings"), secure=True)
+        self.assertContains(response, f'name="tier-{tier.pk}-monthly_rate_kes"')
+        self.assertContains(response, f'id="id_tier-{tier.pk}-monthly_rate_kes"')
+
+        response = self.client.post(
+            reverse("welfare:settings"),
+            {
+                "form_type": "tier",
+                "tier_id": tier.pk,
+                f"tier-{tier.pk}-monthly_rate_kes": "275.00",
+                f"tier-{tier.pk}-group_rep": "Duke",
+                f"tier-{tier.pk}-notes": "Verified settings update",
+            },
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 302)
+        tier.refresh_from_db()
+        self.assertEqual(tier.monthly_rate_kes, Decimal("275.00"))
+        self.assertTrue(AuditLog.objects.filter(model_name="WelfareTier", object_id=str(tier.pk)).exists())
+
+
+class CoreLedgerPaginationHTTPTests(TestCase):
+    def setUp(self):
+        ensure_welfare_defaults()
+        self.admin = User.objects.create_superuser(
+            username="ledger_admin", email="ledger-admin@clwc.org", password="StrongPassword!2026"
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=self.admin)
+        profile.role = RoleChoices.SUPER_ADMIN
+        profile.save()
+        profile.sync_group_membership()
+        self.client.force_login(self.admin)
+        tier = WelfareTier.objects.get(name="Men")
+        for index in range(18):
+            member = Member.objects.create(
+                member_id=f"PAGE-{index:03d}",
+                full_name=f"Pagination Person {index:02d}",
+                is_welfare_member=True,
+                tier=tier,
+            )
+            Dependant.objects.create(
+                member=member,
+                dependant_name=f"Pagination Dependent {index:02d}",
+                relationship="Child",
+            )
+            record_audit_log(
+                user=self.admin,
+                action="PAGINATION_TEST",
+                instance=member,
+                fund_pillar=AuditLog.FundPillar.SHARED,
+                changes={"index": index},
+            )
+
+    def test_core_ledgers_return_filtered_htmx_partials_and_full_pages(self):
+        requests = (
+            (
+                "core:members",
+                "?q=Pagination&scope=welfare&tier=Men&status=Active&per_page=15&page=2",
+                ("scope=welfare", "tier=Men", "status=Active", "per_page=15"),
+            ),
+            (
+                "core:dependants",
+                "?q=Pagination&relationship=Child&per_page=15&page=2",
+                ("relationship=Child", "per_page=15"),
+            ),
+            (
+                "core:audit_logs",
+                "?q=Pagination&pillar=SHARED&per_page=15&page=2",
+                ("pillar=SHARED", "per_page=15"),
+            ),
+        )
+        for route, query, preserved in requests:
+            with self.subTest(route=route):
+                url = reverse(route) + query
+                partial = self.client.get(url, HTTP_HX_REQUEST="true", secure=True)
+                self.assertEqual(partial.status_code, 200)
+                self.assertNotContains(partial, "<!doctype html", status_code=200)
+                self.assertContains(partial, "Showing 16–18 of 18")
+                for value in preserved:
+                    self.assertContains(partial, value)
+
+                full_page = self.client.get(url, secure=True)
+                self.assertEqual(full_page.status_code, 200)
+                self.assertContains(full_page, "<!doctype html")
+
+    def test_boosted_htmx_navigation_keeps_the_full_shell(self):
+        response = self.client.get(
+            reverse("core:members"), HTTP_HX_REQUEST="true", HTTP_HX_BOOSTED="true", secure=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<!doctype html")
+
+
+class HTMXDrawerWorkflowHTTPTests(TestCase):
+    def setUp(self):
+        ensure_welfare_defaults()
+        self.tier = WelfareTier.objects.get(name="Men")
+        self.member = Member.objects.create(
+            member_id="DRAWER-001",
+            full_name="Drawer Test Member",
+            is_welfare_member=True,
+            tier=self.tier,
+        )
+        self.admin = User.objects.create_superuser(
+            username="drawer_admin", email="drawer-admin@clwc.org", password="StrongPassword!2026"
+        )
+        self.client.force_login(self.admin)
+
+    def assert_htmx_form_error(self, route, form_id, data, retained_value):
+        response = self.client.post(
+            reverse(route), data, HTTP_HX_REQUEST="true", secure=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["HX-Reselect"], f"#{form_id}")
+        self.assertEqual(response["HX-Retarget"], f"#{form_id}")
+        self.assertEqual(response["HX-Reswap"], "outerHTML")
+        self.assertContains(response, retained_value)
+
+    def test_invalid_drawer_posts_reselect_bound_forms_for_all_entry_workflows(self):
+        WelfareContribution.objects.create(
+            payment_date="2026-12-15",
+            member=self.member,
+            month_covered="2026-12",
+            payment_method="M-PESA",
+            transaction_ref="DRAWER-DUP-001",
+            base_amount_kes=Decimal("250.00"),
+            topup_amount_kes=Decimal("0.00"),
+            recorded_by="Treasurer",
+        )
+        offerings_base = {
+            "service_date": "2026-12-13",
+            "service_type": SundayServiceOffering.ServiceType.FIRST_SERVICE,
+            "offertory_kes": "100.00",
+            "love_offering_kes": "0.00",
+            "thanksgiving_kes": "0.00",
+            "cash_amount_kes": "40.00",
+            "mpesa_bank_amount_kes": "40.00",
+            "counted_by_primary": "Usher Alice",
+            "counted_by_secondary": "Usher Bob",
+        }
+        requests = (
+            ("core:members", "member-entry-form", {"member_id": "DRAWER-001", "full_name": "Retained member"}, "Retained member"),
+            ("core:dependants", "dependant-entry-form", {"dependant_name": "Retained dependant"}, "Retained dependant"),
+            (
+                "welfare:contributions",
+                "contribution-entry-form",
+                {
+                    "payment_date": "2026-12-15",
+                    "member": self.member.pk,
+                    "month_covered": "2026-12",
+                    "payment_method": "M-PESA",
+                    "transaction_ref": "DRAWER-DUP-001",
+                    "base_amount_kes": "250.00",
+                    "topup_amount_kes": "0.00",
+                    "recorded_by": "Retained recorder",
+                },
+                "Retained recorder",
+            ),
+            ("welfare:mmf", "mmf-entry-form", {"reference": "Retained MMF reference"}, "Retained MMF reference"),
+            ("welfare:disbursements", "disbursement-entry-form", {"beneficiary_name": "Retained beneficiary"}, "Retained beneficiary"),
+            ("sunday:tithes", "tithe-entry-form", {"recorded_by": "Retained recorder"}, "Retained recorder"),
+            ("sunday:offerings", "offering-entry-form", offerings_base, "Usher Alice"),
+            (
+                "sunday:offerings",
+                "offering-entry-form",
+                {**offerings_base, "cash_amount_kes": "40.00", "mpesa_bank_amount_kes": "60.00", "counted_by_secondary": "usher alice"},
+                "Usher Alice",
+            ),
+            ("sunday:expenses", "expense-entry-form", {"description": "Retained expense description"}, "Retained expense description"),
+            (
+                "welfare:dashboard",
+                "welfare-reconciliation-form",
+                {"actual_cash_on_hand_kes": "invalid cash", "reconciliation_notes": "Retained welfare note"},
+                "Retained welfare note",
+            ),
+            (
+                "sunday:dashboard",
+                "sunday-reconciliation-form",
+                {"actual_cash_float_kes": "invalid cash", "reconciliation_notes": "Retained Sunday note"},
+                "Retained Sunday note",
+            ),
+        )
+        for route, form_id, data, retained_value in requests:
+            with self.subTest(route=route, form_id=form_id, data=data):
+                self.assert_htmx_form_error(route, form_id, data, retained_value)
+
+    def test_htmx_success_uses_post_redirect_get_and_surfaces_a_toast(self):
+        response = self.client.post(
+            reverse("welfare:contributions"),
+            {
+                "payment_date": "2026-12-15",
+                "member": self.member.pk,
+                "month_covered": "2026-12",
+                "payment_method": "Cash",
+                "transaction_ref": "",
+                "base_amount_kes": "250.00",
+                "topup_amount_kes": "0.00",
+                "recorded_by": "Treasurer",
+            },
+            HTTP_HX_REQUEST="true",
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response["HX-Redirect"], reverse("welfare:contributions"))
+        self.assertTrue(AuditLog.objects.filter(action="CREATE", fund_pillar=AuditLog.FundPillar.WELFARE).exists())
+        refreshed = self.client.get(reverse("welfare:contributions"), secure=True)
+        self.assertContains(refreshed, "toast-success")
+        self.assertContains(refreshed, "Recorded receipt")
+
+    def test_pastoral_override_missing_reason_returns_bound_form_errors(self):
+        response = self.client.post(
+            reverse("core:member_override", args=[self.member.pk]),
+            {"pastoral_override": Member.PastoralOverride.FORCE_ELIGIBLE, "override_reason": ""},
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "override_reason")
+        self.assertContains(response, "An explicit reason is mandatory")
+
+    def test_drawer_forms_lock_submit_buttons_and_include_inline_spinners(self):
+        page_forms = (
+            ("core:members", "member-entry-form"),
+            ("core:dependants", "dependant-entry-form"),
+            ("welfare:contributions", "contribution-entry-form"),
+            ("welfare:mmf", "mmf-entry-form"),
+            ("welfare:disbursements", "disbursement-entry-form"),
+            ("sunday:tithes", "tithe-entry-form"),
+            ("sunday:offerings", "offering-entry-form"),
+            ("sunday:expenses", "expense-entry-form"),
+            ("welfare:dashboard", "welfare-reconciliation-form"),
+            ("sunday:dashboard", "sunday-reconciliation-form"),
+        )
+        for route, form_id in page_forms:
+            with self.subTest(route=route, form_id=form_id):
+                response = self.client.get(reverse(route), secure=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, f'id="{form_id}"')
+                self.assertContains(response, 'hx-disabled-elt="find button[type=\'submit\']"')
+                self.assertContains(response, "submit-spinner")

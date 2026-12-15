@@ -2,25 +2,17 @@
 {% load clwc_tags %}
 {% block title %}Events &amp; Disbursements - CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded p-5 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="font-serif-display text-xl font-bold text-slate-900">Events &amp; Disbursements Ledger</h1>
-    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-      Itemized bereavement, wedding, and compassion payouts with cumulative per-event Welfare Pool cap monitoring.
-    </p>
-  </div>
-  <div class="text-xs text-slate-600 num-tabular">
-    Caps: Bereavement <strong>{{ settings.default_bereavement_cap_kes|kes }}</strong> &bull; Wedding <strong>{{ settings.default_wedding_cap_kes|kes }}</strong>
+<div class="page-heading page-heading-a">
+  <div class="page-heading-copy"><div class="page-title-line"><h1>Events &amp; disbursements</h1><span class="page-state {% if over_cap_count %}page-state-a{% else %}page-state-shared{% endif %}">{{ over_cap_count }} over cap</span></div></div>
+  <div class="page-actions">
+    <span class="text-[10px] text-slate-500 num-tabular">Bereavement {{ settings.default_bereavement_cap_kes|kes }} · Wedding {{ settings.default_wedding_cap_kes|kes }}</span>
+    {% if perm_finances %}<button type="button" class="entry-action" data-open-drawer="disbursement-entry-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Record disbursement</button>{% endif %}
   </div>
 </div>
 
-{% if over_cap_count > 0 %}
-  <div class="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-900">
-    Cap Alert: {{ over_cap_count }} disbursement line(s) belong to an event exceeding the Welfare Pool cap.
-  </div>
-{% endif %}
+{% if over_cap_count > 0 %}<div class="rounded border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900">{{ over_cap_count }} disbursement lines over cap</div>{% endif %}
 
-<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+<div class="bg-white border border-[#E5E7EB] rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
   <div class="p-4">
     <div class="text-xs text-slate-500 font-medium">Total Disbursed (All Sources)</div>
     <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_all_disbursed|kes }}</div>
@@ -40,11 +32,14 @@
 </div>
 
 {% if perm_finances %}
-<section class="bg-white border border-slate-300 rounded">
+<dialog id="disbursement-entry-drawer" data-entry-drawer aria-labelledby="disbursement-entry-title">
+  <div class="drawer-heading"><h2 id="disbursement-entry-title">Record disbursement</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-content">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
     <h2 class="text-sm font-bold text-slate-900">Record Event Disbursement</h2>
   </div>
-  <form method="post" class="p-5 space-y-4">
+  <form id="disbursement-entry-form" method="post" hx-post="{% url 'welfare:disbursements' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
@@ -108,76 +103,32 @@
       </div>
       <div class="flex items-end justify-end">
         <button type="submit" class="rounded bg-[#7E1315] px-5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
-          Record Disbursement
+          <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>Record disbursement
         </button>
       </div>
     </div>
   </form>
 </section>
+  </div>
+</dialog>
 {% endif %}
 
-<section class="bg-white border border-slate-300 rounded">
-  <form method="get" class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-3">
+<section class="bg-white border border-[#E5E7EB] rounded">
+  <form method="get" hx-get="{% url 'welfare:disbursements' %}" hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton" hx-trigger="submit, input changed delay:300ms, search, change" class="filter-bar">
     <input type="search" name="q" value="{{ q }}" placeholder="Search Event ID, beneficiary, or member..."
-           class="flex-1 min-w-[220px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
-    <select name="fund" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+           class="flex-1 min-w-[220px] rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
+    <select name="fund" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="">All Fund Sources</option>
       <option value="Welfare Pool" {% if fund_filter == 'Welfare Pool' %}selected{% endif %}>Welfare Pool</option>
       <option value="Main Church Contribution" {% if fund_filter == 'Main Church Contribution' %}selected{% endif %}>Main Church Contribution</option>
       <option value="Special Collection" {% if fund_filter == 'Special Collection' %}selected{% endif %}>Special Collection</option>
     </select>
-    <button type="submit" class="rounded bg-[#142033] px-4 py-1.5 text-xs font-semibold text-white">Filter</button>
+    <input type="month" name="month" value="{{ month_filter }}" aria-label="Filter month">
+    <select name="category" aria-label="Expense category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category }}" {% if category_filter == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select>
+    <select name="per_page" aria-label="Rows per page"><option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option></select>
+    <button type="submit" class="filter-apply">Apply</button>
+    {% if filters_active %}<a class="filter-reset" href="{% url 'welfare:disbursements' %}">Reset</a>{% endif %}
   </form>
-
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-xs num-tabular">
-      <thead class="bg-[#142033] text-white">
-        <tr>
-          <th class="px-3.5 py-2.5 font-semibold">Event ID</th>
-          <th class="px-3.5 py-2.5 font-semibold">Date</th>
-          <th class="px-3.5 py-2.5 font-semibold">Type</th>
-          <th class="px-3.5 py-2.5 font-semibold">Member / ID</th>
-          <th class="px-3.5 py-2.5 font-semibold">Beneficiary</th>
-          <th class="px-3.5 py-2.5 font-semibold">Fund Source</th>
-          <th class="px-3.5 py-2.5 font-semibold">Category</th>
-          <th class="px-3.5 py-2.5 font-semibold text-right">Amount</th>
-          <th class="px-3.5 py-2.5 font-semibold">Cap Check</th>
-          {% if perm_finances %}<th class="px-3.5 py-2.5 font-semibold text-right">Action</th>{% endif %}
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-200">
-        {% for r in rows %}
-          <tr class="hover:bg-slate-50">
-            <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ r.disbursement.event_id }}</td>
-            <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ r.disbursement.disbursement_date|date:"Y-m-d" }}</td>
-            <td class="px-3.5 py-2.5 font-medium">{{ r.disbursement.event_type }}</td>
-            <td class="px-3.5 py-2.5">
-              {{ r.disbursement.display_member_name }}
-              <span class="text-slate-500">({{ r.disbursement.display_member_id }})</span>
-            </td>
-            <td class="px-3.5 py-2.5 text-slate-700">{{ r.disbursement.beneficiary_name }}</td>
-            <td class="px-3.5 py-2.5 font-medium">{{ r.disbursement.fund_source }}</td>
-            <td class="px-3.5 py-2.5 text-slate-600">{{ r.disbursement.expense_category }}</td>
-            <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">{{ r.disbursement.amount_kes|kes }}</td>
-            <td class="px-3.5 py-2.5 whitespace-nowrap">
-              <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ r.cap_check|status_cls }}"
-                    title="Cumulative Event Welfare Pool Spend: {{ r.event_welfare_pool_total|kes }}">
-                {{ r.cap_check }}
-              </span>
-            </td>
-            {% if perm_finances %}
-              <td class="px-3.5 py-2.5 text-right">
-                <a href="{% url 'welfare:disbursement_edit' r.disbursement.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
-              </td>
-            {% endif %}
-          </tr>
-        {% empty %}
-          <tr>
-            <td colspan="10" class="px-4 py-8 text-center text-slate-500">No event disbursements recorded yet.</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <div class="table-region"><div id="ledger-table-content" aria-live="polite">{% include "welfare/partials/disbursement_table.html" %}</div>{% include "partials/_table_skeleton.html" %}</div>
 </section>
 {% endblock %}

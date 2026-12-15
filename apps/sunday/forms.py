@@ -15,7 +15,7 @@ from .models import (
 )
 
 INPUT_CLS = (
-    "w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 "
+    "w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 "
     "focus:border-[#0F6A52] focus:outline-none focus:ring-1 focus:ring-[#0F6A52]"
 )
 

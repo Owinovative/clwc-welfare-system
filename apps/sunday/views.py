@@ -15,6 +15,13 @@ from django.utils import timezone
 
 from apps.core.audit import diff_snapshots, record_audit_log, snapshot_instance
 from apps.core.models import AuditLog, Member, RoleChoices
+from apps.core.pagination import (
+    has_active_filters,
+    is_htmx_fragment,
+    paginate,
+    redirect_after_form,
+    render_form_error,
+)
 from apps.core.permissions import (
     can_manage_finances,
     can_manage_sunday_services,
@@ -92,21 +99,20 @@ def sunday_dashboard_view(request) -> HttpResponse:
                 request=request,
             )
             messages.success(request, "Updated General Church Cash & M-PESA/Bank float reconciliation.")
-            return redirect("sunday:dashboard")
+            return redirect_after_form(request, "sunday:dashboard")
     else:
         recon_form = SundayFundReconciliationForm(instance=recon)
 
     snap = compute_sunday_maintenance_dashboard()
-    return render(
-        request,
-        "sunday/dashboard.html",
-        {
+    ctx = {
             "active_nav": "sunday_dashboard",
             "fund_context": "SUNDAY",
             "snap": snap,
             "recon_form": recon_form,
-        },
-    )
+        }
+    if request.method == "POST" and recon_form.errors:
+        return render_form_error(request, "sunday/dashboard.html", ctx, "sunday-reconciliation-form")
+    return render(request, "sunday/dashboard.html", ctx)
 
 
 @login_required
@@ -150,15 +156,24 @@ def tithes_view(request) -> HttpResponse:
                 request,
                 f"Recorded tithe receipt {tithe.receipt_no} for {tithe.member.full_name} (KES {tithe.amount_kes:,.2f}).",
             )
-            return redirect("sunday:tithes")
+            return redirect_after_form(request, "sunday:tithes")
     else:
         form = TitheRecordForm(default_recorder=_actor_label(request.user))
 
     q = (request.GET.get("q") or "").strip()
     method_filter = (request.GET.get("method") or "").strip()
+    month_filter = (request.GET.get("month") or "").strip()
+    date_from = _parse_iso_date(request.GET.get("date_from"))
+    date_to = _parse_iso_date(request.GET.get("date_to"))
     qs = TitheRecord.objects.select_related("member", "member__tier")
     if method_filter:
         qs = qs.filter(payment_method=method_filter)
+    if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
+        qs = qs.filter(service_date__year=int(month_filter[:4]), service_date__month=int(month_filter[5:]))
+    if date_from:
+        qs = qs.filter(service_date__gte=date_from)
+    if date_to:
+        qs = qs.filter(service_date__lte=date_to)
     if q:
         qs = qs.filter(
             Q(receipt_no__icontains=q)
@@ -167,7 +182,8 @@ def tithes_view(request) -> HttpResponse:
             | Q(transaction_ref__icontains=q)
         )
 
-    tithes = list(qs.order_by("-service_date", "-id")[:300])
+    page_obj, per_page = paginate(request, qs.order_by("-service_date", "-id"))
+    tithes = page_obj.object_list
     snap = compute_sunday_maintenance_dashboard()
     ctx = {
         "active_nav": "sunday_tithes",
@@ -177,8 +193,16 @@ def tithes_view(request) -> HttpResponse:
         "snap": snap,
         "q": q,
         "method_filter": method_filter,
+        "month_filter": month_filter,
+        "date_from": request.GET.get("date_from", ""),
+        "date_to": request.GET.get("date_to", ""),
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
     }
-    if request.headers.get("HX-Request"):
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "sunday/tithes.html", ctx, "tithe-entry-form")
+    if is_htmx_fragment(request):
         return render(request, "sunday/partials/tithe_table.html", ctx)
     return render(request, "sunday/tithes.html", ctx)
 
@@ -235,10 +259,7 @@ def tithe_statement_view(request) -> HttpResponse:
     current_yr = timezone.localdate().year
     year_choices = [current_yr - i for i in range(4)]
 
-    return render(
-        request,
-        "sunday/tithe_statement.html",
-        {
+    ctx = {
             "active_nav": "sunday_tithe_statement",
             "fund_context": "SUNDAY",
             "all_people": all_people,
@@ -248,8 +269,13 @@ def tithe_statement_view(request) -> HttpResponse:
             "date_from": date_from.isoformat() if date_from else "",
             "date_to": date_to.isoformat() if date_to else "",
             "year_choices": year_choices,
-        },
-    )
+        }
+    response = render(request, "sunday/tithe_statement.html", ctx)
+    if is_htmx_fragment(request):
+        response["HX-Reselect"] = "#tithe-statement-preview"
+        response["HX-Retarget"] = "#tithe-statement-preview"
+        response["HX-Reswap"] = "outerHTML"
+    return response
 
 
 @login_required
@@ -309,15 +335,18 @@ def sunday_offerings_view(request) -> HttpResponse:
                 request,
                 f"Posted {svc.service_code} ({svc.service_type}: KES {svc.total_offering_kes:,.2f}).",
             )
-            return redirect("sunday:offerings")
+            return redirect_after_form(request, "sunday:offerings")
     else:
         form = SundayServiceOfferingForm()
 
     q = (request.GET.get("q") or "").strip()
     type_filter = (request.GET.get("service_type") or "").strip()
+    month_filter = (request.GET.get("month") or "").strip()
     qs = SundayServiceOffering.objects.all()
     if type_filter:
         qs = qs.filter(service_type=type_filter)
+    if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
+        qs = qs.filter(service_date__year=int(month_filter[:4]), service_date__month=int(month_filter[5:]))
     if q:
         qs = qs.filter(
             Q(service_code__icontains=q)
@@ -326,20 +355,30 @@ def sunday_offerings_view(request) -> HttpResponse:
             | Q(mpesa_batch_ref__icontains=q)
         )
 
-    services = list(qs.order_by("-service_date", "-id")[:200])
+    page_obj, per_page = paginate(request, qs.order_by("-service_date", "-id"))
+    services = page_obj.object_list
     snap = compute_sunday_maintenance_dashboard()
+    ctx = {
+        "active_nav": "sunday_offerings",
+        "fund_context": "SUNDAY",
+        "form": form,
+        "services": services,
+        "snap": snap,
+        "q": q,
+        "type_filter": type_filter,
+        "month_filter": month_filter,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
+    }
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "sunday/offerings.html", ctx, "offering-entry-form")
+    if is_htmx_fragment(request):
+        return render(request, "sunday/partials/offering_table.html", ctx)
     return render(
         request,
         "sunday/offerings.html",
-        {
-            "active_nav": "sunday_offerings",
-            "fund_context": "SUNDAY",
-            "form": form,
-            "services": services,
-            "snap": snap,
-            "q": q,
-            "type_filter": type_filter,
-        },
+        ctx,
     )
 
 
@@ -410,15 +449,21 @@ def maintenance_expenses_view(request) -> HttpResponse:
                 request,
                 f"Recorded maintenance voucher {exp.voucher_no} ({exp.payee_vendor}: KES {exp.amount_kes:,.2f}).",
             )
-            return redirect("sunday:expenses")
+            return redirect_after_form(request, "sunday:expenses")
     else:
         form = ChurchMaintenanceExpenseForm(default_approver=_actor_label(request.user))
 
     q = (request.GET.get("q") or "").strip()
     cat_filter = (request.GET.get("category") or "").strip()
+    method_filter = (request.GET.get("method") or "").strip()
+    month_filter = (request.GET.get("month") or "").strip()
     qs = ChurchMaintenanceExpense.objects.all()
     if cat_filter:
         qs = qs.filter(category=cat_filter)
+    if method_filter:
+        qs = qs.filter(payment_method=method_filter)
+    if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
+        qs = qs.filter(expense_date__year=int(month_filter[:4]), expense_date__month=int(month_filter[5:]))
     if q:
         qs = qs.filter(
             Q(voucher_no__icontains=q)
@@ -427,21 +472,32 @@ def maintenance_expenses_view(request) -> HttpResponse:
             | Q(transaction_ref__icontains=q)
         )
 
-    expenses = list(qs.order_by("-expense_date", "-id")[:250])
+    page_obj, per_page = paginate(request, qs.order_by("-expense_date", "-id"))
+    expenses = page_obj.object_list
     snap = compute_sunday_maintenance_dashboard()
+    ctx = {
+        "active_nav": "sunday_expenses",
+        "fund_context": "SUNDAY",
+        "form": form,
+        "expenses": expenses,
+        "categories": ChurchMaintenanceExpense.Category.choices,
+        "snap": snap,
+        "q": q,
+        "cat_filter": cat_filter,
+        "method_filter": method_filter,
+        "month_filter": month_filter,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
+    }
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "sunday/expenses.html", ctx, "expense-entry-form")
+    if is_htmx_fragment(request):
+        return render(request, "sunday/partials/expense_table.html", ctx)
     return render(
         request,
         "sunday/expenses.html",
-        {
-            "active_nav": "sunday_expenses",
-            "fund_context": "SUNDAY",
-            "form": form,
-            "expenses": expenses,
-            "categories": ChurchMaintenanceExpense.Category.choices,
-            "snap": snap,
-            "q": q,
-            "cat_filter": cat_filter,
-        },
+        ctx,
     )
 
 

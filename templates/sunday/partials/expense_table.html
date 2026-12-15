@@ -1,0 +1,19 @@
+{% load clwc_tags %}
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead><tr>
+      <th>Voucher no.</th><th>Date</th><th>Category</th><th>Payee / vendor</th><th>Description</th><th>Method / reference</th><th class="text-right">Amount</th><th>Approved by</th>
+      {% if perm_finances %}<th class="text-right">Edit</th>{% endif %}
+    </tr></thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for e in expenses %}
+        <tr>
+          <td class="font-bold text-slate-900 whitespace-nowrap">{{ e.voucher_no }}</td><td class="whitespace-nowrap">{{ e.expense_date|date:"Y-m-d" }}</td><td>{{ e.category }}</td><td class="font-semibold text-slate-900">{{ e.payee_vendor }}</td><td>{{ e.description }}</td>
+          <td class="whitespace-nowrap">{{ e.payment_method }}{% if e.transaction_ref %} · {{ e.transaction_ref }}{% endif %}</td><td class="text-right font-bold text-slate-900">{{ e.amount_kes|kes }}</td><td>{{ e.approved_by }}</td>
+          {% if perm_finances %}<td class="text-right"><a href="{% url 'sunday:expense_edit' e.pk %}" class="font-semibold text-[#0F6A52] hover:underline">Edit</a></td>{% endif %}
+        </tr>
+      {% empty %}<tr><td colspan="9" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No expenses match these filters." can_add=perm_finances action_label="Record expense" action_drawer="expense-entry-drawer" %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/_pagination.html" %}

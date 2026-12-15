@@ -1,258 +1,208 @@
 {% load static clwc_tags %}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" class="h-full">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}CLWC IPHCA Treasury &amp; Stewardship{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+  <title>{% block title %}CLWC IPHCA Treasury{% endblock %}</title>
+  <link rel="icon" href="{% static 'images/clwc-logo.jpeg' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
 </head>
-<body class="h-full bg-[#F4F6F8] text-slate-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <div class="min-h-screen flex flex-col lg:flex-row">
+<body class="app-body {% if fund_context == 'WELFARE' %}fund-a{% elif fund_context == 'SUNDAY' %}fund-b{% endif %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div id="htmx-progress" aria-hidden="true"></div>
+  <div id="sidebar-backdrop" class="sidebar-backdrop" data-close-menu></div>
 
-    <!-- Mobile Top Header -->
-    <header class="no-print lg:hidden flex items-center justify-between bg-[#142033] text-white px-4 py-3 border-b-2 border-[#C68E17]">
-      <div class="flex items-center gap-3">
-        <img src="{% static 'images/clwc-logo.jpeg' %}" alt="CLWC IPHCA Logo" class="h-9 w-auto rounded bg-white p-0.5">
-        <div>
-          <div class="font-serif-display text-sm font-bold leading-tight">CLWC IPHCA</div>
-          <div class="text-xs text-slate-300">Treasury &amp; Welfare System</div>
-        </div>
+  <aside id="sidebar-drawer" class="app-sidebar" aria-label="Main navigation">
+    <a href="{% url 'core:home' %}" class="brand-lockup">
+      <span class="brand-mark"><img src="{% static 'images/clwc-logo.jpeg' %}" alt="CLWC IPHCA" width="40" height="40"></span>
+      <span class="brand-copy"><strong>CLWC IPHCA</strong><small>Financial stewardship</small></span>
+    </a>
+
+    <nav class="app-nav">
+      <a href="{% url 'core:home' %}" class="nav-link {% if active_nav == 'home' %}is-active is-shared{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span>Overview</span>
+      </a>
+
+      <section class="nav-group nav-group-a">
+        <div class="nav-group-heading"><span>Fund A <span class="nav-group-detail">Welfare</span></span><span class="fund-chip">A</span></div>
+        <a href="{% url 'welfare:dashboard' %}" class="nav-link {% if active_nav == 'welfare_dashboard' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5h17M5.5 19V9.5l6.5-5 6.5 5V19M9 19v-5.5h6V19"/></svg><span>Welfare dashboard</span>
+        </a>
+        <a href="{% url 'welfare:contributions' %}" class="nav-link {% if active_nav == 'welfare_contributions' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h4m4 0h.01"/></svg><span>Contributions</span>
+        </a>
+        <a href="{% url 'welfare:eligibility' %}" class="nav-link {% if active_nav == 'welfare_eligibility' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg><span>Eligibility &amp; arrears</span>
+        </a>
+        <a href="{% url 'welfare:mmf' %}" class="nav-link {% if active_nav == 'welfare_mmf' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M5.5 8.5h13M7.5 8.5V19m4.5-10.5V19m4.5-10.5V19M3.5 8.5 12 4l8.5 4.5"/></svg><span>MMF treasury</span>
+        </a>
+        <a href="{% url 'welfare:disbursements' %}" class="nav-link {% if active_nav == 'welfare_disbursements' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17m-12 5h3"/></svg><span>Events &amp; disbursements</span>
+        </a>
+        <a href="{% url 'welfare:statement' %}" class="nav-link {% if active_nav == 'welfare_statement' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20H6zM14 3.5v4h4M9 12h6m-6 3.5h6"/></svg><span>Member statement</span>
+        </a>
+        <a href="{% url 'welfare:settings' %}" class="nav-link {% if active_nav == 'welfare_settings' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-5 2v4"/></svg><span>Welfare rules</span>
+        </a>
+      </section>
+
+      <section class="nav-group nav-group-b">
+        <div class="nav-group-heading"><span>Fund B <span class="nav-group-detail">Sunday &amp; maintenance</span></span><span class="fund-chip">B</span></div>
+        <a href="{% url 'sunday:dashboard' %}" class="nav-link {% if active_nav == 'sunday_dashboard' %}is-active is-fund-b{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20h17M5.5 20V8.5L12 4l6.5 4.5V20M9 20v-6h6v6"/></svg><span>Fund dashboard</span>
+        </a>
+        <a href="{% url 'sunday:tithes' %}" class="nav-link {% if active_nav == 'sunday_tithes' %}is-active is-fund-b{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17l-3.5-2-3.5 2-3.5-2L5 20.5zM8.5 8h7m-7 4h7"/></svg><span>Tithes</span>
+        </a>
+        <a href="{% url 'sunday:tithe_statement' %}" class="nav-link {% if active_nav == 'sunday_tithe_statement' %}is-active is-fund-b{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20H6zM14 3.5v4h4M9 12h6m-6 3.5h6"/></svg><span>Tithe statement</span>
+        </a>
+        <a href="{% url 'sunday:offerings' %}" class="nav-link {% if active_nav == 'sunday_offerings' %}is-active is-fund-b{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 11H5zM3 8l2-4h14l2 4M8 12h8"/></svg><span>Sunday offerings</span>
+        </a>
+        <a href="{% url 'sunday:expenses' %}" class="nav-link {% if active_nav == 'sunday_expenses' %}is-active is-fund-b{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1 9.8-9.8a2.1 2.1 0 0 0-3-3L5.5 16zM4 20h16"/></svg><span>Maintenance expenses</span>
+        </a>
+      </section>
+
+      <section class="nav-group nav-group-shared">
+        <div class="nav-group-heading"><span>Shared records</span></div>
+        <a href="{% url 'core:members' %}" class="nav-link {% if active_nav == 'members' %}is-active is-shared{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m1.5-11a2.8 2.8 0 0 1 0 5.5m1 2a4.4 4.4 0 0 1 3.5 4"/></svg><span>Members</span>
+        </a>
+        <a href="{% url 'core:dependants' %}" class="nav-link {% if active_nav == 'dependants' %}is-active is-fund-a{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m1-10h5m-2.5-2.5v5"/></svg><span>Dependants</span>
+        </a>
+        <a href="{% url 'core:audit_logs' %}" class="nav-link {% if active_nav == 'audit_logs' %}is-active is-shared{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 7 2.7v5.1c0 4.2-2.8 7.4-7 9.2-4.2-1.8-7-5-7-9.2V6.2zM9 12l2 2 4-4"/></svg><span>Audit log &amp; roles</span>
+        </a>
+      </section>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="health-pill {% if sidebar_health_score == 6 and not sidebar_has_variance %}health-good{% else %}health-alert{% endif %}">
+        <span class="health-dot"></span>
+        <span>{% if sidebar_health_score == 6 and not sidebar_has_variance %}System solid{% else %}Review system{% endif %}</span>
+        <span class="health-score num-tabular">{{ sidebar_health_score }}/6</span>
       </div>
-      <button type="button" id="mobile-nav-btn" aria-label="Toggle navigation menu"
-              onclick="document.getElementById('sidebar-drawer').classList.toggle('hidden'); document.getElementById('sidebar-backdrop').classList.toggle('hidden');"
-              class="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
-        Menu
-      </button>
+      <div class="user-row">
+        <div class="user-meta"><strong class="truncate">{{ request.user.get_full_name|default:request.user.username }}</strong><span>{{ user_role }}</span></div>
+        <form method="post" action="{% url 'core:logout' %}">{% csrf_token %}<button type="submit" class="sign-out-button">Sign out</button></form>
+      </div>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="app-topbar no-print">
+      <div class="topbar-left">
+        <button type="button" class="mobile-menu-button" aria-label="Open navigation" aria-expanded="false" data-open-menu>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="breadcrumb"><span>CLWC IPHCA</span><span class="breadcrumb-divider">/</span><strong>{% if active_nav == 'home' %}Overview{% elif active_nav == 'members' %}Members{% elif active_nav == 'dependants' %}Dependants{% elif active_nav == 'audit_logs' %}Audit log{% elif fund_context == 'WELFARE' %}Welfare{% elif fund_context == 'SUNDAY' %}Sunday &amp; maintenance{% else %}Stewardship{% endif %}</strong></div>
+      </div>
+      <div class="topbar-right">
+        <a href="{% url 'welfare:dashboard' %}" class="fund-switch fund-switch-a {% if fund_context == 'WELFARE' %}is-current{% endif %}"><span></span>Fund A</a>
+        <a href="{% url 'sunday:dashboard' %}" class="fund-switch fund-switch-b {% if fund_context == 'SUNDAY' %}is-current{% endif %}"><span></span>Fund B</a>
+        <span class="search-shortcut"><kbd>/</kbd><span>Search</span></span>
+      </div>
     </header>
 
-    <!-- Mobile Backdrop -->
-    <div id="sidebar-backdrop"
-         onclick="document.getElementById('sidebar-drawer').classList.add('hidden'); this.classList.add('hidden');"
-         class="no-print hidden fixed inset-0 z-30 bg-slate-900/60 lg:hidden"></div>
-
-    <!-- Persistent Left Navigation Sidebar -->
-    <aside id="sidebar-drawer"
-           class="no-print hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 fixed lg:static inset-y-0 left-0 z-40 w-72 bg-[#142033] text-slate-100 border-r border-slate-800 overflow-y-auto">
-
-      <!-- Church Emblem Masthead -->
-      <div class="px-4 pt-4 pb-3 border-b-2 border-[#C68E17] bg-[#0F1929]">
-        <a href="{% url 'core:home' %}" class="flex items-center gap-3">
-          <div class="bg-white rounded p-1 border border-slate-300 shrink-0">
-            <img src="{% static 'images/clwc-logo.jpeg' %}" alt="CLWC IPHCA Emblem" class="h-11 w-auto object-contain">
-          </div>
-          <div class="min-w-0">
-            <div class="font-serif-display text-sm font-bold text-white leading-snug">Christian Life Worship Centre</div>
-            <div class="text-xs font-semibold text-[#EAB308]">IPHCA Stewardship</div>
-          </div>
-        </a>
-      </div>
-
-      <!-- Navigation Rail -->
-      <nav class="flex-1 px-3 py-4 space-y-5 text-sm">
-        <div>
-          <a href="{% url 'core:home' %}"
-             class="flex items-center justify-between px-3 py-2 rounded font-medium {% if active_nav == 'home' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-200 hover:bg-[#1D2D47]{% endif %}">
-            <span>Stewardship Overview</span>
-          </a>
-        </div>
-
-        <!-- PILLAR A: Welfare & MMF (Ring-Fenced) -->
-        <div>
-          <div class="px-3 pb-1.5 flex items-center justify-between text-xs font-semibold text-rose-300 border-b border-slate-800 mb-1.5">
-            <span>Church Welfare &amp; MMF</span>
-            <span class="rounded bg-[#7E1315] px-1.5 py-0.5 text-[10px] text-white">Fund A</span>
-          </div>
-          <ul class="space-y-0.5">
-            <li>
-              <a href="{% url 'welfare:dashboard' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_dashboard' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Welfare Dashboard
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'welfare:contributions' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_contributions' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Contributions Ledger
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'welfare:eligibility' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_eligibility' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Eligibility &amp; Arrears
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'welfare:mmf' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_mmf' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                MMF &amp; Treasury
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'welfare:disbursements' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_disbursements' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Events &amp; Disbursements
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'welfare:statement' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_statement' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Member Statement (PDF)
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'welfare:settings' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_settings' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Welfare Rules &amp; Tiers
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        <!-- PILLAR B: Sunday & General Maintenance (Ring-Fenced) -->
-        <div>
-          <div class="px-3 pb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-300 border-b border-slate-800 mb-1.5">
-            <span>Sunday &amp; Maintenance</span>
-            <span class="rounded bg-[#0F6A52] px-1.5 py-0.5 text-[10px] text-white">Fund B</span>
-          </div>
-          <ul class="space-y-0.5">
-            <li>
-              <a href="{% url 'sunday:dashboard' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_dashboard' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Maintenance Dashboard
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'sunday:tithes' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_tithes' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Per-Person Tithes
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'sunday:tithe_statement' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_tithe_statement' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Member Tithe Statement
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'sunday:offerings' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_offerings' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Sunday Service Offerings
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'sunday:expenses' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_expenses' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Maintenance Expenses
-              </a>
-            </li>
-          </ul>
-        </div>
-
-        <!-- Shared Directory & Governance -->
-        <div>
-          <div class="px-3 pb-1.5 text-xs font-semibold text-slate-400 border-b border-slate-800 mb-1.5">
-            Directory &amp; Governance
-          </div>
-          <ul class="space-y-0.5">
-            <li>
-              <a href="{% url 'core:members' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'members' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Members &amp; Congregants
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'core:dependants' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'dependants' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Covered Dependants
-              </a>
-            </li>
-            <li>
-              <a href="{% url 'core:audit_logs' %}"
-                 class="block px-3 py-1.5 rounded {% if active_nav == 'audit_logs' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
-                Audit Trail &amp; Staff Roles
-              </a>
-            </li>
-          </ul>
-        </div>
-      </nav>
-
-      <!-- Live 6-Point Integrity Status & Session Footer -->
-      <div class="p-3 border-t border-slate-800 bg-[#0F1929] space-y-2.5">
-        <a href="{% url 'welfare:dashboard' %}"
-           class="block text-center rounded px-2.5 py-1.5 text-xs font-semibold num-tabular {% if sidebar_health_score == 6 and not sidebar_has_variance %}bg-emerald-950 text-emerald-300 border border-emerald-700{% else %}bg-rose-950 text-rose-200 border border-rose-700{% endif %}">
-          {% if sidebar_health_score == 6 and not sidebar_has_variance %}
-            Welfare Audit Solid (6/6)
-          {% else %}
-            Check Welfare Audit ({{ sidebar_health_score }}/6)
-          {% endif %}
-        </a>
-        <div class="flex items-center justify-between text-xs text-slate-300 pt-1">
-          <div class="truncate pr-2">
-            <div class="font-semibold text-white truncate">{{ request.user.get_full_name|default:request.user.username }}</div>
-            <div class="text-[11px] text-slate-400">{{ user_role }}</div>
-          </div>
-          <form method="post" action="{% url 'core:logout' %}">
-            {% csrf_token %}
-            <button type="submit" class="rounded border border-slate-600 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800">
-              Sign out
-            </button>
-          </form>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Workspace -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <!-- Ring-Fenced Fund Context Banner -->
-      <div class="no-print border-b border-slate-300 bg-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        {% if fund_context == 'WELFARE' %}
-          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#7E1315]"></span>
-            <span class="font-semibold text-[#7E1315]">Fund A: Church Welfare &amp; MMF Pool</span>
-            <span class="hidden sm:inline text-slate-500">Strictly ring-fenced from Sunday Tithes, Offertories &amp; General Maintenance</span>
-          </div>
-        {% elif fund_context == 'SUNDAY' %}
-          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#0F6A52]"></span>
-            <span class="font-semibold text-[#0F6A52]">Fund B: Sunday Service &amp; General Church Maintenance</span>
-            <span class="hidden sm:inline text-slate-500">Strictly ring-fenced from Church Welfare Dues &amp; MMF Trust</span>
-          </div>
-        {% else %}
-          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#142033]"></span>
-            <span class="font-semibold text-slate-800">CLWC IPHCA Dual-Fund Treasury &amp; Directory</span>
-            <span class="hidden sm:inline text-slate-500">Welfare Pool (Fund A) and Sunday Maintenance (Fund B) remain accounting-isolated</span>
-          </div>
-        {% endif %}
-        <div class="text-xs text-slate-500 num-tabular">
-          Role: <strong class="text-slate-800">{{ user_role }}</strong>
-        </div>
-      </div>
-
-      {% if messages %}
-        <div class="no-print px-4 sm:px-6 pt-4 space-y-2">
-          {% for message in messages %}
-            <div class="rounded border px-4 py-2.5 text-sm font-medium {% if message.tags == 'error' %}bg-rose-50 border-rose-300 text-rose-900{% elif message.tags == 'warning' %}bg-amber-50 border-amber-300 text-amber-900{% else %}bg-emerald-50 border-emerald-300 text-emerald-900{% endif %}">
-              {{ message }}
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-        {% block content %}{% endblock %}
-      </main>
-
-      <footer class="no-print border-t border-slate-300 bg-white px-4 sm:px-6 py-3 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
-        <span>Christian Life Worship Centre (CLWC) - IPHCA Financial Stewardship Platform</span>
-        <span class="num-tabular">Currency: Kenya Shillings (KES) &bull; Exact Decimal Ledger</span>
-      </footer>
+    <div class="fund-context-bar no-print {% if fund_context == 'WELFARE' %}fund-context-a{% elif fund_context == 'SUNDAY' %}fund-context-b{% endif %}">
+      <span class="fund-context-dot"></span>
+      <span>{% if fund_context == 'WELFARE' %}Fund A · Welfare{% elif fund_context == 'SUNDAY' %}Fund B · Sunday &amp; maintenance{% else %}Shared stewardship{% endif %}</span>
+      <span class="fund-context-role">{{ user_role }}</span>
     </div>
+
+    {% if messages %}
+      <div id="toast-stack" class="toast-stack no-print" aria-live="polite">
+        {% for message in messages %}
+          <div class="toast toast-{{ message.tags|default:'success' }}" role="status" data-toast>
+            <span class="toast-mark" aria-hidden="true"></span><span class="toast-copy">{{ message }}</span>
+            <button type="button" class="toast-close" aria-label="Dismiss notification" data-close-toast><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <main class="app-content min-w-0">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="app-footer no-print"><span>Christian Life Worship Centre · IPHCA</span><span>Kenya Shillings (KES)</span></footer>
   </div>
+
+  <script>
+    (() => {
+      const body = document.body;
+      const sidebar = document.getElementById('sidebar-drawer');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const menuButton = document.querySelector('[data-open-menu]');
+      const openMenu = () => { sidebar.classList.add('sidebar-open'); backdrop.classList.add('is-visible'); menuButton?.setAttribute('aria-expanded', 'true'); };
+      const closeMenu = () => { sidebar.classList.remove('sidebar-open'); backdrop.classList.remove('is-visible'); menuButton?.setAttribute('aria-expanded', 'false'); };
+      menuButton?.addEventListener('click', openMenu);
+      backdrop?.addEventListener('click', closeMenu);
+      document.querySelectorAll('[data-open-drawer]').forEach(button => button.addEventListener('click', () => {
+        const dialog = document.getElementById(button.dataset.openDrawer);
+        if (!dialog) return;
+        dialog.showModal();
+        dialog.querySelector('input:not([type=hidden]), select, textarea')?.focus({preventScroll: true});
+      }));
+      document.querySelectorAll('[data-close-drawer]').forEach(button => button.addEventListener('click', () => button.closest('dialog')?.close()));
+      document.querySelectorAll('[data-close-toast]').forEach(button => button.addEventListener('click', () => button.closest('[data-toast]')?.remove()));
+      document.querySelectorAll('[data-toast]').forEach(toast => setTimeout(() => toast.remove(), 5200));
+      document.querySelectorAll('dialog[data-entry-drawer]').forEach(dialog => {
+        dialog.addEventListener('click', event => {
+          if (event.target === dialog) dialog.close();
+        });
+        if (dialog.querySelector('.errorlist, .field-error, .text-rose-700')) dialog.showModal();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close()); closeMenu(); }
+        if (event.key === '/' && !event.ctrlKey && !event.metaKey && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) {
+          const search = document.querySelector('input[type="search"]:not([disabled])');
+          if (search) { event.preventDefault(); search.focus(); search.select(); }
+        }
+      });
+      let activeRequests = 0;
+      document.addEventListener('htmx:beforeRequest', event => {
+        activeRequests += 1;
+        body.classList.add('htmx-busy');
+        const target = event.detail?.target;
+        target?.setAttribute('aria-busy', 'true');
+        const form = event.detail?.elt?.closest('form');
+        const button = form?.querySelector('button[type="submit"]');
+        button?.classList.add('is-submitting');
+      });
+      document.addEventListener('htmx:afterRequest', event => {
+        activeRequests = Math.max(0, activeRequests - 1);
+        if (!activeRequests) body.classList.remove('htmx-busy');
+        event.detail?.target?.removeAttribute('aria-busy');
+        const form = event.detail?.elt?.closest('form');
+        form?.querySelector('button[type="submit"]')?.classList.remove('is-submitting');
+        const raw = event.detail?.xhr?.getResponseHeader('HX-Trigger');
+        if (raw) {
+          try {
+            const events = JSON.parse(raw);
+            const message = events.showMessage || events.toast;
+            if (message) showToast(typeof message === 'string' ? message : message.message, message.level || 'success');
+          } catch (_) { /* Custom HTMX events without toast data are handled by their own listeners. */ }
+        }
+      });
+      function showToast(message, level) {
+        if (!message) return;
+        let stack = document.getElementById('toast-stack');
+        if (!stack) { stack = document.createElement('div'); stack.id = 'toast-stack'; stack.className = 'toast-stack no-print'; stack.setAttribute('aria-live','polite'); document.body.appendChild(stack); }
+        const toast = document.createElement('div'); toast.className = `toast toast-${level || 'success'}`; toast.setAttribute('role','status'); toast.dataset.toast = '';
+        const mark = document.createElement('span'); mark.className = 'toast-mark'; mark.setAttribute('aria-hidden','true');
+        const copy = document.createElement('span'); copy.className = 'toast-copy'; copy.textContent = message;
+        const close = document.createElement('button'); close.type='button'; close.className='toast-close'; close.setAttribute('aria-label','Dismiss notification');
+        close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+        close.addEventListener('click', () => toast.remove());
+        toast.append(mark, copy, close); stack.appendChild(toast); setTimeout(() => toast.remove(), 5200);
+      }
+    })();
+  </script>
 </body>
 </html>

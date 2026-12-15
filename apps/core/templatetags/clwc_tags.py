@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+from django.template.defaultfilters import stringfilter
 
 from django import template
 
@@ -48,3 +49,18 @@ def status_cls(value: str) -> str:
     }:
         return "badge-red"
     return "badge-slate"
+
+
+@register.simple_tag(takes_context=True)
+def querystring(context, **updates) -> str:
+    """Return the current query string with selected keys replaced or removed."""
+    request = context.get("request")
+    if request is None:
+        return ""
+    params = request.GET.copy()
+    for key, value in updates.items():
+        if value is None or value == "":
+            params.pop(key, None)
+        else:
+            params[key] = value
+    return params.urlencode()

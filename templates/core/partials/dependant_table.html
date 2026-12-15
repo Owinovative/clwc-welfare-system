@@ -1,6 +1,6 @@
 <div class="overflow-x-auto">
   <table class="w-full text-left text-xs num-tabular">
-    <thead class="bg-[#142033] text-white">
+    <thead class="bg-[#0F172A] text-white">
       <tr>
         <th class="px-4 py-2.5 font-semibold">Dependant ID</th>
         <th class="px-4 py-2.5 font-semibold">Sponsoring Member</th>
@@ -31,10 +31,9 @@
           {% endif %}
         </tr>
       {% empty %}
-        <tr>
-          <td colspan="8" class="px-4 py-8 text-center text-slate-500">No covered dependants registered yet.</td>
-        </tr>
+        <tr><td colspan="8" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No dependants match these filters." can_add=perm_members action_label="Add dependant" action_drawer="dependant-entry-drawer" %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% include "partials/_pagination.html" %}

@@ -14,6 +14,7 @@ from apps.sunday.services import compute_sunday_maintenance_dashboard
 from apps.welfare.models import WelfareTier, ensure_welfare_defaults
 from apps.welfare.services import compute_welfare_dashboard_snapshot
 
+from .pagination import has_active_filters, is_htmx_fragment, paginate, redirect_after_form, render_form_error
 from .audit import diff_snapshots, record_audit_log, snapshot_instance
 from .forms import (
     DependantForm,
@@ -111,7 +112,7 @@ def member_list_view(request) -> HttpResponse:
                 request=request,
             )
             messages.success(request, f"Registered {member.full_name} ({member.member_id}).")
-            return redirect("core:members")
+            return redirect_after_form(request, "core:members")
     else:
         form = MemberForm(allow_override_edit=allow_override)
 
@@ -138,7 +139,8 @@ def member_list_view(request) -> HttpResponse:
             | Q(phone_number__icontains=q)
         )
 
-    members = list(qs.order_by("member_id", "full_name"))
+    page_obj, per_page = paginate(request, qs.order_by("member_id", "full_name"))
+    members = page_obj.object_list
 
     # Duplicate phone number detection across the entire directory for visual warning badges
     dup_phones = set(
@@ -178,8 +180,13 @@ def member_list_view(request) -> HttpResponse:
         "scope": scope,
         "tier_filter": tier_filter,
         "status_filter": status_filter,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
     }
-    if request.headers.get("HX-Request"):
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "core/members.html", ctx, "member-entry-form")
+    if is_htmx_fragment(request):
         return render(request, "core/partials/member_table.html", ctx)
     return render(request, "core/members.html", ctx)
 
@@ -284,7 +291,7 @@ def dependant_list_view(request) -> HttpResponse:
                 request=request,
             )
             messages.success(request, f"Added covered dependant {dep.dependant_name} ({dep.dependant_id}).")
-            return redirect("core:dependants")
+            return redirect_after_form(request, "core:dependants")
     else:
         form = DependantForm()
 
@@ -301,7 +308,8 @@ def dependant_list_view(request) -> HttpResponse:
             | Q(member__member_id__icontains=q)
         )
 
-    dependants = list(qs.order_by("dependant_id"))
+    page_obj, per_page = paginate(request, qs.order_by("dependant_id"))
+    dependants = page_obj.object_list
     stats = {
         "total": Dependant.objects.count(),
         "spouses": Dependant.objects.filter(relationship="Spouse").count(),
@@ -317,8 +325,13 @@ def dependant_list_view(request) -> HttpResponse:
         "stats": stats,
         "q": q,
         "rel_filter": rel_filter,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "filters_active": has_active_filters(request),
     }
-    if request.headers.get("HX-Request"):
+    if request.method == "POST" and form.errors:
+        return render_form_error(request, "core/dependants.html", ctx, "dependant-entry-form")
+    if is_htmx_fragment(request):
         return render(request, "core/partials/dependant_table.html", ctx)
     return render(request, "core/dependants.html", ctx)
 
@@ -375,7 +388,7 @@ def audit_log_view(request) -> HttpResponse:
                 request=request,
             )
             messages.success(request, f"Created staff user '{new_user.username}' with role {new_user.profile.role}.")
-            return redirect("core:audit_logs")
+            return redirect_after_form(request, "core:audit_logs")
 
     pillar = (request.GET.get("pillar") or "").strip()
     q = (request.GET.get("q") or "").strip()
@@ -390,18 +403,23 @@ def audit_log_view(request) -> HttpResponse:
             | Q(action__icontains=q)
         )
 
+    page_obj, per_page = paginate(request, logs_qs)
     profiles = list(UserProfile.objects.select_related("user").all())
-    return render(
-        request,
-        "core/audit_logs.html",
-        {
+    ctx = {
             "active_nav": "audit_logs",
             "fund_context": "SHARED",
-            "logs": list(logs_qs[:150]),
+            "logs": page_obj.object_list,
             "profiles": profiles,
             "is_super": is_super,
             "staff_form": staff_form,
             "pillar": pillar,
             "q": q,
-        },
-    )
+            "page_obj": page_obj,
+            "per_page": per_page,
+            "filters_active": has_active_filters(request),
+        }
+    if request.method == "POST" and staff_form.errors:
+        return render_form_error(request, "core/audit_logs.html", ctx, "staff-entry-form")
+    if is_htmx_fragment(request):
+        return render(request, "core/partials/audit_table.html", ctx)
+    return render(request, "core/audit_logs.html", ctx)

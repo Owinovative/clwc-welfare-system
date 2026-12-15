@@ -2,25 +2,17 @@
 {% load clwc_tags %}
 {% block title %}Welfare Contributions Ledger - CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded p-5 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="font-serif-display text-xl font-bold text-slate-900">Welfare Contributions Ledger</h1>
-    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-      Monthly base dues, voluntary top-ups, and unique M-PESA / receipt references for enrolled Welfare Members.
-    </p>
+<div class="page-heading page-heading-a">
+  <div class="page-heading-copy"><div class="page-title-line"><h1>Welfare contributions</h1><span class="page-state page-state-a">Fund A</span></div></div>
+  <div class="page-actions">
+    {% if perm_finances %}<button type="button" class="entry-action" data-open-drawer="contribution-entry-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Record contribution</button>{% endif %}
+    <a href="{% url 'welfare:export_workbook_xlsx' %}" class="rounded border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">Export</a>
   </div>
-  <a href="{% url 'welfare:export_workbook_xlsx' %}" class="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-    Export Ledger (.xlsx)
-  </a>
 </div>
 
-{% if snap.missing_mpesa_refs > 0 %}
-  <div class="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-900 font-semibold">
-    Hygiene Notice: {{ snap.missing_mpesa_refs }} M-PESA contribution(s) have a missing SMS reference code.
-  </div>
-{% endif %}
+{% if snap.missing_mpesa_refs > 0 %}<div class="rounded border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">{{ snap.missing_mpesa_refs }} missing M-PESA references</div>{% endif %}
 
-<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+<div class="bg-white border border-[#E5E7EB] rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
   <div class="p-4">
     <div class="text-xs text-slate-500 font-medium">Collected This Month ({{ this_month_key }})</div>
     <div class="text-xl font-bold text-[#7E1315] mt-1">{{ this_month_total|kes }}</div>
@@ -42,14 +34,17 @@
 </div>
 
 {% if perm_finances %}
-<section class="bg-white border border-slate-300 rounded">
+<dialog id="contribution-entry-drawer" data-entry-drawer aria-labelledby="contribution-entry-title">
+  <div class="drawer-heading"><h2 id="contribution-entry-title">Record contribution</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-content">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-sm font-bold text-slate-900">Record Welfare Contribution</h2>
     <span class="text-xs text-slate-500">
       Voluntary top-ups: <strong>{% if settings.min_voluntary_topup_allowed %}Enabled{% else %}Disabled{% endif %}</strong>
     </span>
   </div>
-  <form method="post" class="p-5 space-y-4">
+  <form id="contribution-entry-form" method="post" hx-post="{% url 'welfare:contributions' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
@@ -61,7 +56,7 @@
                 hx-get="{% url 'welfare:member_rate_preview' %}"
                 hx-target="#member-rate-preview"
                 hx-trigger="change"
-                class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+                class="w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900">
           <option value="">Select Welfare Member...</option>
           {% for m in form.fields.member.queryset %}
             <option value="{{ m.pk }}" {% if form.member.value|stringformat:"s" == m.pk|stringformat:"s" %}selected{% endif %}>
@@ -114,40 +109,44 @@
       </div>
     </div>
     <div class="flex justify-end">
-      <button type="submit" class="rounded bg-[#7E1315] px-5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
-        Post Contribution Receipt
+        <button type="submit" class="rounded bg-[#7E1315] px-5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
+        <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>Post contribution
       </button>
     </div>
   </form>
 </section>
+  </div>
+</dialog>
 {% endif %}
 
-<section class="bg-white border border-slate-300 rounded">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <form method="get"
         hx-get="{% url 'welfare:contributions' %}"
-        hx-target="#contribution-table-container"
-        hx-trigger="submit, keyup changed delay:300ms from:#contrib-search, change from:select"
-        class="p-4 border-b border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-4 gap-3">
+        hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton"
+        hx-trigger="submit, input changed delay:300ms, search, change"
+        class="filter-bar">
     <input id="contrib-search" type="search" name="q" value="{{ q }}"
            placeholder="Search receipt, member, or M-PESA ref..."
-           class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
-    <input type="text" name="month" value="{{ month_filter }}"
-           placeholder="Month YYYY-MM"
-           class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
-    <select name="method" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+           class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
+    <input type="month" name="month" value="{{ month_filter }}" aria-label="Filter month">
+    <select name="method" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="">All Payment Methods</option>
       <option value="M-PESA" {% if method_filter == 'M-PESA' %}selected{% endif %}>M-PESA</option>
       <option value="Cash" {% if method_filter == 'Cash' %}selected{% endif %}>Cash</option>
       <option value="Bank Transfer" {% if method_filter == 'Bank Transfer' %}selected{% endif %}>Bank Transfer</option>
     </select>
-    <select name="hygiene" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="hygiene" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="">All Records</option>
       <option value="missing_ref" {% if hygiene_filter == 'missing_ref' %}selected{% endif %}>Missing M-PESA Ref Only</option>
     </select>
+    <select name="per_page" aria-label="Rows per page"><option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option></select>
+    <button type="submit" class="filter-apply">Apply</button>
+    {% if filters_active %}<a class="filter-reset" href="{% url 'welfare:contributions' %}">Reset</a>{% endif %}
   </form>
 
-  <div id="contribution-table-container">
-    {% include "welfare/partials/contribution_table.html" %}
+  <div class="table-region">
+    <div id="ledger-table-content" aria-live="polite">{% include "welfare/partials/contribution_table.html" %}</div>
+    {% include "partials/_table_skeleton.html" %}
   </div>
 </section>
 {% endblock %}

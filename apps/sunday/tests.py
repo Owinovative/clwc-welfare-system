@@ -7,11 +7,13 @@ from datetime import date
 from decimal import Decimal
 
 import openpyxl
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 from pypdf import PdfReader
 
-from apps.core.models import Member
+from apps.core.models import Member, RoleChoices, UserProfile
 from apps.welfare.models import (
     MMFTransaction,
     WelfareContribution,
@@ -39,6 +41,8 @@ from .services import (
     compute_member_tithe_statement,
     compute_sunday_maintenance_dashboard,
 )
+
+User = get_user_model()
 
 
 class SundayAndMaintenanceRingFenceTests(TestCase):
@@ -312,3 +316,80 @@ class SundayAndMaintenanceRingFenceTests(TestCase):
         )
         self.assertEqual(wb["01_Maintenance_Summary"]["B9"].value, "=SUM(B5:B8)")
         self.assertEqual(wb["01_Maintenance_Summary"]["B11"].value, "=B9-B10")
+
+
+class SundayLedgerPaginationHTTPTests(TestCase):
+    def setUp(self):
+        ensure_welfare_defaults()
+        admin = User.objects.create_superuser(
+            username="sunday_ledger_admin", email="sunday-ledger@clwc.org", password="StrongPassword!2026"
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=admin)
+        profile.role = RoleChoices.SUPER_ADMIN
+        profile.save()
+        profile.sync_group_membership()
+        self.client.force_login(admin)
+        self.member = Member.objects.create(
+            full_name="Pagination Congregant",
+            phone_number="0712345000",
+            is_welfare_member=False,
+        )
+        for index in range(18):
+            TitheRecord.objects.create(
+                service_date=date(2026, 12, 13),
+                member=self.member,
+                payment_method="Cash",
+                amount_kes=Decimal("100.00"),
+                recorded_by="Treasurer",
+            )
+            SundayServiceOffering.objects.create(
+                service_date=date(2026, 12, 13),
+                service_type=SundayServiceOffering.ServiceType.FIRST_SERVICE,
+                offertory_kes=Decimal("100.00"),
+                love_offering_kes=Decimal("0.00"),
+                thanksgiving_kes=Decimal("0.00"),
+                cash_amount_kes=Decimal("100.00"),
+                mpesa_bank_amount_kes=Decimal("0.00"),
+                counted_by_primary=f"Counter A {index:02d}",
+                counted_by_secondary=f"Counter B {index:02d}",
+            )
+            ChurchMaintenanceExpense.objects.create(
+                expense_date=date(2026, 12, 13),
+                category=ChurchMaintenanceExpense.Category.SANCTUARY_BUILDING,
+                payee_vendor=f"Pagination Vendor {index:02d}",
+                description="Routine maintenance",
+                payment_method="Cash",
+                amount_kes=Decimal("50.00"),
+                approved_by="Treasurer",
+            )
+
+    def test_sunday_ledgers_paginate_htmx_and_keep_filter_query(self):
+        requests = (
+            (
+                "sunday:tithes",
+                "?q=Pagination&method=Cash&month=2026-12&per_page=15&page=2",
+                ("method=Cash", "month=2026-12", "per_page=15"),
+            ),
+            (
+                "sunday:offerings",
+                "?q=Counter&service_type=First+Service&month=2026-12&per_page=15&page=2",
+                ("service_type=", "month=2026-12", "per_page=15"),
+            ),
+            (
+                "sunday:expenses",
+                "?q=Pagination+Vendor&category=Sanctuary+%26+Building+Maintenance&method=Cash&month=2026-12&per_page=15&page=2",
+                ("category=", "method=Cash", "month=2026-12", "per_page=15"),
+            ),
+        )
+        for route, query, preserved in requests:
+            with self.subTest(route=route):
+                url = reverse(route) + query
+                partial = self.client.get(url, HTTP_HX_REQUEST="true", secure=True)
+                self.assertEqual(partial.status_code, 200)
+                self.assertNotContains(partial, "<!doctype html", status_code=200)
+                self.assertContains(partial, "Showing 16–18 of 18")
+                for value in preserved:
+                    self.assertContains(partial, value)
+                full_page = self.client.get(url, secure=True)
+                self.assertEqual(full_page.status_code, 200)
+                self.assertContains(full_page, "<!doctype html")

@@ -1,0 +1,20 @@
+{% load clwc_tags %}
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead><tr>
+      <th>Service code</th><th>Date</th><th>Type</th><th class="text-right">Att.</th><th class="text-right">Offertory</th><th class="text-right">Love offering</th><th class="text-right">Thanksgiving</th><th class="text-right">Total</th><th class="text-right">Cash / digital</th><th>Verified counters</th>
+      {% if perm_sunday_services %}<th class="text-right">Edit</th>{% endif %}
+    </tr></thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for s in services %}
+        <tr>
+          <td class="font-bold text-slate-900 whitespace-nowrap">{{ s.service_code }}</td><td class="whitespace-nowrap">{{ s.service_date|date:"Y-m-d" }}</td><td>{{ s.service_type }}</td>
+          <td class="text-right">{{ s.attendance_count|default:"-" }}</td><td class="text-right">{{ s.offertory_kes|kes }}</td><td class="text-right">{{ s.love_offering_kes|kes }}</td><td class="text-right">{{ s.thanksgiving_kes|kes }}</td>
+          <td class="text-right font-bold text-[#0F6A52]">{{ s.total_offering_kes|kes }}</td><td class="text-right whitespace-nowrap">{{ s.cash_amount_kes|kes }} / {{ s.mpesa_bank_amount_kes|kes }}</td><td>{{ s.counted_by_primary }} &amp; {{ s.counted_by_secondary }}</td>
+          {% if perm_sunday_services %}<td class="text-right"><a href="{% url 'sunday:offering_edit' s.pk %}" class="font-semibold text-[#0F6A52] hover:underline">Edit</a></td>{% endif %}
+        </tr>
+      {% empty %}<tr><td colspan="11" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No offerings match these filters." can_add=perm_sunday_services action_label="Log offering" action_drawer="offering-entry-drawer" %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/_pagination.html" %}

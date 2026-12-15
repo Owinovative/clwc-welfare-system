@@ -1,0 +1,11 @@
+<div class="empty-table-state">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16v12H4zM4 10.5h16M8 4.5h8m-8 9h3m-3 3h7"/></svg>
+  <p class="empty-table-copy">{{ message }}</p>
+  {% if can_add and action_label %}
+    {% if action_drawer %}
+      <button type="button" class="empty-table-action" data-open-drawer="{{ action_drawer }}">{{ action_label }}</button>
+    {% elif action_url %}
+      <a class="empty-table-action" href="{{ action_url }}">{{ action_label }}</a>
+    {% endif %}
+  {% endif %}
+</div>

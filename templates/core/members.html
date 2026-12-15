@@ -1,26 +1,24 @@
 {% extends "base.html" %}
 {% load clwc_tags %}
-{% block title %}Members &amp; Congregants Directory - CLWC IPHCA{% endblock %}
+{% block title %}Members · CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="bg-white border border-slate-300 border-t-4 border-t-[#142033] rounded p-5 flex flex-wrap items-center justify-between gap-4">
-  <div>
-    <h1 class="font-serif-display text-xl font-bold text-slate-900">Member &amp; Congregant Directory</h1>
-    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-      Enrolled Welfare Members (accrue monthly dues &amp; coverage) and General Church Congregants (eligible for Tithes with zero welfare arrears).
-    </p>
+<div class="page-heading page-heading-shared">
+  <div class="page-heading-copy">
+    <div class="page-title-line"><h1>Members</h1><span class="page-state page-state-shared">Directory</span></div>
   </div>
+  {% if perm_members %}<button type="button" class="entry-action" data-open-drawer="member-entry-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New member</button>{% endif %}
 </div>
 
 {% if dup_phones or missing_reason_count > 0 %}
   <div class="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-900 font-medium">
-    Directory Hygiene Alert:
-    {% if dup_phones %}{{ dup_phones|length }} duplicate phone number(s) flagged below.{% endif %}
-    {% if missing_reason_count > 0 %}{{ missing_reason_count }} Force Eligible override(s) missing a documented pastoral reason.{% endif %}
+    {% if dup_phones %}{{ dup_phones|length }} duplicate phone numbers{% endif %}
+    {% if dup_phones and missing_reason_count > 0 %} · {% endif %}
+    {% if missing_reason_count > 0 %}{{ missing_reason_count }} overrides need a reason{% endif %}
   </div>
 {% endif %}
 
 <!-- Flat 2D Metric Ledger Strip -->
-<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-5 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+<div class="bg-white border border-[#E5E7EB] rounded grid grid-cols-2 sm:grid-cols-5 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
   <div class="p-4">
     <div class="text-xs text-slate-500 font-medium">Total Directory</div>
     <div class="text-xl font-bold text-slate-900 mt-1">{{ stats.total_all }}</div>
@@ -44,12 +42,15 @@
 </div>
 
 {% if perm_members %}
-<section class="bg-white border border-slate-300 rounded">
+<dialog id="member-entry-drawer" data-entry-drawer aria-labelledby="member-entry-title">
+  <div class="drawer-heading"><h2 id="member-entry-title">New member</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-content">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
     <h2 class="text-sm font-bold text-slate-900">Register Member or General Congregant</h2>
     <span class="text-xs text-slate-500">Unique Member ID &amp; Full Name enforced</span>
   </div>
-  <form method="post" class="p-5 space-y-4">
+  <form id="member-entry-form" method="post" hx-post="{% url 'core:members' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
@@ -98,46 +99,54 @@
         {% if form.override_reason.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.override_reason.errors|join:", " }}</p>{% endif %}
       </div>
       <div class="sm:col-span-2 flex items-end justify-end">
-        <button type="submit" class="rounded bg-[#142033] px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-          Save Directory Record
+        <button type="submit" class="rounded bg-[#0F172A] px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+          <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>Save member
         </button>
       </div>
     </div>
   </form>
 </section>
+  </div>
+</dialog>
 {% endif %}
 
 <!-- Filter Bar + HTMX Table -->
-<section class="bg-white border border-slate-300 rounded">
+<section class="bg-white border border-[#E5E7EB] rounded">
   <form method="get"
         hx-get="{% url 'core:members' %}"
-        hx-target="#member-table-container"
-        hx-trigger="submit, keyup changed delay:300ms from:#member-search, change from:select"
-        class="p-4 border-b border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-4 gap-3">
+        hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton"
+        hx-trigger="submit, input changed delay:300ms, search, change"
+        class="filter-bar">
     <input id="member-search" type="search" name="q" value="{{ q }}"
            placeholder="Search name, ID, or phone..."
-           class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
-    <select name="scope" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+           class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
+    <select name="scope" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="all" {% if scope == 'all' %}selected{% endif %}>All Directory Records</option>
       <option value="welfare" {% if scope == 'welfare' %}selected{% endif %}>Welfare Members Only</option>
       <option value="congregant" {% if scope == 'congregant' %}selected{% endif %}>General Congregants Only</option>
     </select>
-    <select name="tier" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="tier" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="">All Welfare Tiers</option>
       {% for t in tiers %}
         <option value="{{ t.name }}" {% if tier_filter == t.name %}selected{% endif %}>{{ t.name }}</option>
       {% endfor %}
     </select>
-    <select name="status" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="status" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="">All Statuses</option>
       <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
       <option value="Inactive" {% if status_filter == 'Inactive' %}selected{% endif %}>Inactive</option>
       <option value="Suspended" {% if status_filter == 'Suspended' %}selected{% endif %}>Suspended</option>
     </select>
+    <select name="per_page" aria-label="Rows per page" onchange="this.form.requestSubmit()">
+      <option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option>
+    </select>
+    <button type="submit" class="filter-apply">Apply</button>
+    {% if filters_active %}<a class="filter-reset" href="{% url 'core:members' %}">Reset</a>{% endif %}
   </form>
 
-  <div id="member-table-container">
-    {% include "core/partials/member_table.html" %}
+  <div class="table-region">
+    <div id="ledger-table-content" aria-live="polite">{% include "core/partials/member_table.html" %}</div>
+    {% include "partials/_table_skeleton.html" %}
   </div>
 </section>
 {% endblock %}

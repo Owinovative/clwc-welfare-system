@@ -1,7 +1,7 @@
 {% load clwc_tags %}
 <div class="overflow-x-auto">
   <table class="w-full text-left text-xs num-tabular">
-    <thead class="bg-[#142033] text-white">
+    <thead class="bg-[#0F172A] text-white">
       <tr>
         <th class="px-3.5 py-2.5 font-semibold">Member ID</th>
         <th class="px-3.5 py-2.5 font-semibold">Full Name</th>
@@ -40,10 +40,9 @@
           </td>
         </tr>
       {% empty %}
-        <tr>
-          <td colspan="11" class="px-4 py-8 text-center text-slate-500">No enrolled Welfare Members match the filter.</td>
-        </tr>
+        <tr><td colspan="11" class="empty-table-cell">{% url 'welfare:contributions' as contributions_url %}{% include "partials/_empty_table_state.html" with message="No members match these filters." can_add=True action_label="View contributions" action_url=contributions_url %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% include "partials/_pagination.html" %}

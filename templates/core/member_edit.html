@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Edit Member - {{ member.full_name }}{% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto bg-white border border-slate-300 border-t-4 border-t-[#142033] rounded">
+<div class="max-w-3xl mx-auto bg-white border border-[#E5E7EB] border-t border-t-[#E5E7EB] rounded">
   <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-    <h1 class="font-serif-display text-lg font-bold text-slate-900">Edit Directory Record: {{ member.full_name }} ({{ member.member_id }})</h1>
+    <h1 class="font-serif-display text-lg font-bold text-slate-900">Edit member</h1>
     <a href="{% url 'core:members' %}" class="text-xs font-semibold text-slate-600 hover:underline">Back to Directory</a>
   </div>
   <form method="post" class="p-5 space-y-4">
@@ -23,8 +23,8 @@
       {% endfor %}
     </div>
     <div class="flex justify-end gap-2 pt-2">
-      <a href="{% url 'core:members' %}" class="rounded border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700">Cancel</a>
-      <button type="submit" class="rounded bg-[#142033] px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+      <a href="{% url 'core:members' %}" class="rounded border border-[#E5E7EB] px-4 py-2 text-xs font-semibold text-slate-700">Cancel</a>
+      <button type="submit" class="rounded bg-[#0F172A] px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800">
         Save Changes
       </button>
     </div>

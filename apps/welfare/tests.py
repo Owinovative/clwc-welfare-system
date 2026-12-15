@@ -9,12 +9,14 @@ from decimal import Decimal
 from pathlib import Path
 
 import openpyxl
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
 from pypdf import PdfReader
 
-from apps.core.models import Dependant, Member
+from apps.core.models import Dependant, Member, RoleChoices, UserProfile
 
 from .exports import (
     generate_member_welfare_statement_pdf,
@@ -35,6 +37,8 @@ from .services import (
     get_disbursements_with_cap_check,
     get_mmf_ledger_with_running_balance,
 )
+
+User = get_user_model()
 
 
 class WelfareBusinessLogicParityTests(TestCase):
@@ -431,3 +435,89 @@ class WelfareBusinessLogicParityTests(TestCase):
         self.assertTrue(str(out_wb["01_Executive_Summary"]["B10"].value).startswith("="))
         self.assertEqual(out_wb["01_Executive_Summary"]["B11"].value, "=B6+B7+B8-B9-B10")
         self.assertEqual(out_wb["01_Executive_Summary"]["B14"].value, "=B11-(B12+B13)")
+
+
+class WelfareLedgerPaginationHTTPTests(TestCase):
+    def setUp(self):
+        cfg = ensure_welfare_defaults()
+        cfg.welfare_start_date = date(2026, 12, 1)
+        cfg.probation_months = 3
+        cfg.save()
+        user = User.objects.create_superuser(
+            username="welfare_ledger_admin", email="welfare-ledger@clwc.org", password="StrongPassword!2026"
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.role = RoleChoices.SUPER_ADMIN
+        profile.save()
+        profile.sync_group_membership()
+        self.client.force_login(user)
+        tier = WelfareTier.objects.get(name="Men")
+        for index in range(18):
+            member = Member.objects.create(
+                member_id=f"WPG-{index:03d}",
+                full_name=f"Pagination Welfare {index:02d}",
+                is_welfare_member=True,
+                tier=tier,
+                join_date=date(2026, 12, 1),
+            )
+            WelfareContribution.objects.create(
+                payment_date=date(2026, 12, 13),
+                member=member,
+                month_covered="2026-12",
+                payment_method="Cash",
+                base_amount_kes=Decimal("250.00"),
+                recorded_by="Treasurer",
+            )
+            MMFTransaction.objects.create(
+                txn_date=date(2026, 12, 13),
+                txn_type=MMFTransaction.TxnType.DEPOSIT,
+                reference=f"PAGE-MMF-{index:03d}",
+                amount_kes=Decimal("100.00"),
+                approved_by="Treasurer",
+            )
+            WelfareDisbursement.objects.create(
+                event_id=f"PAGE-EVT-{index:03d}",
+                disbursement_date=date(2026, 12, 13),
+                event_type="Medical/Special",
+                beneficiary_name=f"Pagination Beneficiary {index:02d}",
+                fund_source="Welfare Pool",
+                expense_category="Direct Family Support",
+                amount_kes=Decimal("50.00"),
+                approved_by="Treasurer",
+            )
+
+    def test_welfare_ledgers_paginate_htmx_and_keep_filter_query(self):
+        requests = (
+            (
+                "welfare:contributions",
+                "?q=Pagination&month=2026-12&method=Cash&per_page=15&page=2",
+                ("month=2026-12", "method=Cash", "per_page=15"),
+            ),
+            (
+                "welfare:mmf",
+                "?q=PAGE-MMF&type=MMF+Deposit&month=2026-12&per_page=15&page=2",
+                ("type=MMF", "month=2026-12", "per_page=15"),
+            ),
+            (
+                "welfare:disbursements",
+                "?q=PAGE-EVT&fund=Welfare+Pool&category=Direct+Family+Support&month=2026-12&per_page=15&page=2",
+                ("fund=Welfare", "category=Direct", "month=2026-12", "per_page=15"),
+            ),
+            (
+                "welfare:eligibility",
+                "?q=Pagination&tier=Men&standing=PROBATION&per_page=15&page=2",
+                ("tier=Men", "standing=PROBATION", "per_page=15"),
+            ),
+        )
+        for route, query, preserved in requests:
+            with self.subTest(route=route):
+                url = reverse(route) + query
+                partial = self.client.get(url, HTTP_HX_REQUEST="true", secure=True)
+                self.assertEqual(partial.status_code, 200)
+                self.assertNotContains(partial, "<!doctype html", status_code=200)
+                self.assertContains(partial, "Showing 16–18 of 18")
+                for value in preserved:
+                    self.assertContains(partial, value)
+                full_page = self.client.get(url, secure=True)
+                self.assertEqual(full_page.status_code, 200)
+                self.assertContains(full_page, "<!doctype html")

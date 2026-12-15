@@ -1,0 +1,22 @@
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead><tr>
+      <th>Timestamp</th><th>Actor (Role)</th><th>Pillar</th><th>Action</th><th>Model &amp; object</th><th>Recorded changes</th>
+    </tr></thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for log in logs %}
+        <tr class="align-top">
+          <td class="whitespace-nowrap">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+          <td class="font-medium text-slate-900">{{ log.username_snapshot }} <span class="text-slate-500">({{ log.role_snapshot }})</span></td>
+          <td class="whitespace-nowrap">{{ log.get_fund_pillar_display }}</td>
+          <td class="font-bold text-slate-800">{{ log.action }}</td>
+          <td>{{ log.model_name }} · {{ log.object_repr }}</td>
+          <td class="max-w-md break-all font-mono text-[11px]">{{ log.changes_json }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No audit entries match these filters." can_add=False %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/_pagination.html" %}

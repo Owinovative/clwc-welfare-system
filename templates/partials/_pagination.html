@@ -1,0 +1,26 @@
+{% load clwc_tags %}
+{% if page_obj %}
+<nav class="ledger-pagination" aria-label="Ledger pages">
+  <p class="pagination-count">{% if page_obj.paginator.count %}Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}{% else %}Showing 0 records{% endif %}</p>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div class="pagination-controls">
+    {% if page_obj.has_previous %}
+      {% querystring page=page_obj.previous_page_number as previous_query %}
+      <a class="page-button" href="?{{ previous_query }}" hx-get="{{ request.path }}?{{ previous_query }}" hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton" aria-label="Previous page">Prev</a>
+    {% else %}<span class="page-button is-disabled" aria-disabled="true">Prev</span>{% endif %}
+    {% for page_number in page_obj.paginator.get_elided_page_range %}
+      {% if page_number == '…' %}<span class="page-ellipsis" aria-hidden="true">…</span>
+      {% elif page_number == page_obj.number %}<span class="page-button is-current" aria-current="page">{{ page_number }}</span>
+      {% else %}
+        {% querystring page=page_number as page_query %}
+        <a class="page-button" href="?{{ page_query }}" hx-get="{{ request.path }}?{{ page_query }}" hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton">{{ page_number }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      {% querystring page=page_obj.next_page_number as next_query %}
+      <a class="page-button" href="?{{ next_query }}" hx-get="{{ request.path }}?{{ next_query }}" hx-target="#ledger-table-content" hx-swap="innerHTML" hx-push-url="true" hx-indicator="#ledger-skeleton" aria-label="Next page">Next</a>
+    {% else %}<span class="page-button is-disabled" aria-disabled="true">Next</span>{% endif %}
+  </div>
+  {% endif %}
+</nav>
+{% endif %}

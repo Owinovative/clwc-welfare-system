@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% load static clwc_tags %}
-{% block title %}Official Member Tithe Statement - CLWC IPHCA{% endblock %}
+{% block title %}Tithe statement · CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="no-print bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded p-5 space-y-3">
-  <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+<div class="no-print bg-white border border-[#E5E7EB] border-t border-t-[#BCE6D5] rounded p-5 space-y-3">
+  <div class="page-title-line"><h1>Tithe statement</h1><span class="page-state page-state-b">Fund B</span></div>
+  <form method="get" hx-get="{% url 'sunday:tithe_statement' %}" hx-trigger="change" hx-target="#tithe-statement-preview" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#tithe-statement-skeleton" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
     <div class="lg:col-span-2">
       <label class="block text-xs font-bold text-slate-700 mb-1">Member or Congregant</label>
-      <select name="member" class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+      <select name="member" class="w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm">
         {% for p in all_people %}
           <option value="{{ p.pk }}" {% if selected_member and selected_member.pk == p.pk %}selected{% endif %}>
             {{ p.full_name }} ({{ p.member_id }})
@@ -16,7 +17,7 @@
     </div>
     <div>
       <label class="block text-xs font-bold text-slate-700 mb-1">Calendar Year</label>
-      <select name="year" class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+      <select name="year" class="w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm">
         <option value="">All Years</option>
         {% for yr in year_choices %}
           <option value="{{ yr }}" {% if year == yr %}selected{% endif %}>{{ yr }}</option>
@@ -25,16 +26,14 @@
     </div>
     <div>
       <label class="block text-xs font-bold text-slate-700 mb-1">From Date</label>
-      <input type="date" name="date_from" value="{{ date_from }}" class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+      <input type="date" name="date_from" value="{{ date_from }}" class="w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm">
     </div>
     <div class="flex gap-2">
       <div class="flex-1">
         <label class="block text-xs font-bold text-slate-700 mb-1">To Date</label>
-        <input type="date" name="date_to" value="{{ date_to }}" class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+        <input type="date" name="date_to" value="{{ date_to }}" class="w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm">
       </div>
-      <button type="submit" class="self-end rounded bg-[#142033] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
-        Apply
-      </button>
+      <button type="submit" class="self-end rounded bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">View</button>
     </div>
   </form>
 
@@ -42,25 +41,27 @@
     <div class="flex justify-end pt-1">
       <a href="{% url 'sunday:tithe_statement_pdf' selected_member.pk %}?year={{ year|default:'' }}&amp;date_from={{ date_from }}&amp;date_to={{ date_to }}"
          class="rounded bg-[#0F6A52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
-        Download 1-Page A4 Tithe Statement PDF
+        Download PDF
       </a>
     </div>
   {% endif %}
 </div>
 
+<div class="table-region">
+<div id="tithe-statement-preview" aria-live="polite">
 {% if selected_member and stmt %}
-<div class="bg-white border border-slate-300 rounded p-6 sm:p-8 space-y-6 max-w-4xl mx-auto">
-  <div class="border-b-2 border-[#C68E17] pb-4 flex items-center gap-4">
+<div class="bg-white border border-[#E5E7EB] rounded p-6 sm:p-8 space-y-6 max-w-4xl mx-auto">
+  <div class="border-b border-[#BCE6D5] pb-4 flex items-center gap-4">
     <img src="{% static 'images/clwc-logo.jpeg' %}" alt="CLWC IPHCA Logo" class="h-16 w-auto object-contain">
     <div>
-      <h1 class="font-serif-display text-xl font-bold text-slate-900">CHRISTIAN LIFE WORSHIP CENTRE - IPHCA</h1>
-      <div class="text-xs font-bold text-[#0F6A52]">OFFICIAL MEMBER TITHE STEWARDSHIP STATEMENT</div>
-      <div class="text-xs text-slate-500 mt-0.5 num-tabular">Period: {{ stmt.period_label }} &bull; Issued: {{ stmt.generated_on|date:"Y-m-d" }}</div>
+      <h1 class="font-serif-display text-xl font-bold text-slate-900">Christian Life Worship Centre · IPHCA</h1>
+      <div class="text-xs font-semibold text-[#0F6A52]">Member tithe statement</div>
+      <div class="text-xs text-slate-500 mt-0.5 num-tabular">Period {{ stmt.period_label }} · Issued {{ stmt.generated_on|date:"Y-m-d" }}</div>
     </div>
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs num-tabular">
-    <div class="border border-slate-300 rounded">
+    <div class="border border-[#E5E7EB] rounded">
       <div class="bg-[#0F6A52] text-white px-4 py-2 font-bold">Congregant / Member Details</div>
       <dl class="divide-y divide-slate-200">
         <div class="px-4 py-2 flex justify-between"><dt class="text-slate-600">Directory ID</dt><dd class="font-bold">{{ selected_member.member_id }}</dd></div>
@@ -70,8 +71,8 @@
       </dl>
     </div>
 
-    <div class="border border-slate-300 rounded">
-      <div class="bg-[#142033] text-white px-4 py-2 font-bold">Tithe Summary by Channel</div>
+    <div class="border border-[#E5E7EB] rounded">
+      <div class="bg-[#0F172A] text-white px-4 py-2 font-bold">Tithe summary</div>
       <dl class="divide-y divide-slate-200">
         <div class="px-4 py-2 flex justify-between"><dt class="text-slate-600">M-PESA Tithes</dt><dd class="font-semibold">{{ stmt.mpesa_total_kes|kes }}</dd></div>
         <div class="px-4 py-2 flex justify-between"><dt class="text-slate-600">Cash Tithes</dt><dd class="font-semibold">{{ stmt.cash_total_kes|kes }}</dd></div>
@@ -81,7 +82,7 @@
     </div>
   </div>
 
-  <div class="border border-slate-300 rounded overflow-x-auto">
+  <div class="border border-[#E5E7EB] rounded overflow-x-auto">
     <table class="w-full text-left text-xs num-tabular">
       <thead class="bg-[#0F6A52] text-white">
         <tr>
@@ -104,11 +105,17 @@
             <td class="px-3.5 py-2 text-right font-bold">{{ rec.amount_kes|kes }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">No tithe receipts posted in this period.</td></tr>
+          <tr><td colspan="6" class="empty-table-cell">{% url 'sunday:tithes' as tithes_url %}{% include "partials/_empty_table_state.html" with message="No tithes recorded in this period." can_add=perm_finances action_label="Open tithes" action_url=tithes_url %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
 {% endif %}
+{% if not selected_member %}<div class="bg-white border border-[#E5E7EB] rounded p-6 text-center"><div class="empty-table-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16v12H4zM4 10.5h16M8 4.5h8m-8 9h3m-3 3h7"/></svg><p class="empty-table-copy">Select a member to preview a statement.</p>{% if perm_members %}<a href="{% url 'core:members' %}" class="empty-table-action">Open members</a>{% endif %}</div></div>{% endif %}
+</div>
+<div id="tithe-statement-skeleton" class="htmx-indicator skeleton-overlay" role="status" aria-live="polite" aria-label="Loading tithe statement">
+  <div class="skeleton-card"><span class="skeleton-block"></span><span class="skeleton-block" style="width:70%"></span><span class="skeleton-block" style="width:52%"></span></div>
+</div>
+</div>
 {% endblock %}

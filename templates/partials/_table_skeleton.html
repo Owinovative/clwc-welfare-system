@@ -1,0 +1,6 @@
+<div id="ledger-skeleton" class="htmx-indicator skeleton-overlay" role="status" aria-live="polite" aria-label="Loading ledger rows">
+  <span class="sr-only">Loading records</span>
+  <div class="skeleton-table" aria-hidden="true">
+    {% for row in "12345" %}<div class="skeleton-row"><span class="skeleton-block"></span><span class="skeleton-block"></span><span class="skeleton-block"></span><span class="skeleton-block"></span></div>{% endfor %}
+  </div>
+</div>
