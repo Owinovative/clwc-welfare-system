@@ -7,15 +7,15 @@
     </tr></thead>
     <tbody class="divide-y divide-slate-200">
       {% for r in rows %}
-        <tr>
-          <td class="font-bold text-slate-900 whitespace-nowrap">{{ r.disbursement.event_id }}</td>
+        <tr class="{% if r.disbursement.is_voided %}text-slate-400 line-through{% endif %}">
+          <td class="font-bold text-slate-900 whitespace-nowrap">{{ r.disbursement.event_id }}{% if r.disbursement.is_voided %}<span class="status-pill ml-1">VOIDED</span>{% endif %}</td>
           <td class="whitespace-nowrap">{{ r.disbursement.disbursement_date|date:"Y-m-d" }}</td>
           <td class="font-medium">{{ r.disbursement.event_type }}</td>
           <td>{{ r.disbursement.display_member_name }} <span class="text-slate-500">({{ r.disbursement.display_member_id }})</span></td>
           <td>{{ r.disbursement.beneficiary_name }}</td><td>{{ r.disbursement.fund_source }}</td><td>{{ r.disbursement.expense_category }}</td>
           <td class="text-right font-bold text-slate-900">{{ r.disbursement.amount_kes|kes }}</td>
           <td><span class="{{ r.cap_check|status_cls }}" title="Cumulative Welfare Pool spend: {{ r.event_welfare_pool_total|kes }}">{{ r.cap_check }}</span></td>
-          {% if perm_finances %}<td class="text-right"><a href="{% url 'welfare:disbursement_edit' r.disbursement.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a></td>{% endif %}
+          {% if perm_finances %}<td class="text-right">{% if not r.disbursement.is_voided %}<a href="{% url 'core:void_financial_record' 'welfare-disbursement' r.disbursement.pk %}?next={{ request.get_full_path|urlencode }}" class="font-semibold text-rose-700 hover:underline">Void</a>{% endif %}<a href="{% url 'welfare:disbursement_edit' r.disbursement.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a></td>{% endif %}
         </tr>
       {% empty %}<tr><td colspan="10" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No disbursements match these filters." can_add=perm_finances action_label="Record disbursement" action_drawer="disbursement-entry-drawer" %}</td></tr>{% endfor %}
     </tbody>

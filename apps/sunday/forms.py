@@ -5,9 +5,13 @@ from __future__ import annotations
 from django import forms
 
 from apps.core.models import Member
+from apps.core.forms import MemberChoiceField
 
 from .models import (
+    ChurchProject,
     ChurchMaintenanceExpense,
+    ProjectContribution,
+    ProjectPledge,
     SundayFundReconciliation,
     SundayServiceOffering,
     TitheRecord,
@@ -21,6 +25,8 @@ INPUT_CLS = (
 
 
 class TitheRecordForm(forms.ModelForm):
+    save_and_add_another = forms.BooleanField(required=False, label="Save & add another")
+    member = MemberChoiceField(queryset=Member.objects.none(), required=False, widget=forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}))
     receipt_no = forms.CharField(
         required=False,
         max_length=32,
@@ -58,7 +64,7 @@ class TitheRecordForm(forms.ModelForm):
         ]
         widgets = {
             "service_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
-            "member": forms.Select(attrs={"class": INPUT_CLS}),
+            "member": forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}),
             "payment_method": forms.Select(attrs={"class": INPUT_CLS}),
             "transaction_ref": forms.TextInput(
                 attrs={"class": INPUT_CLS, "placeholder": "Required & unique for M-PESA / Bank"}
@@ -128,9 +134,12 @@ class SundayServiceOfferingForm(forms.ModelForm):
             "service_date",
             "service_type",
             "attendance_count",
+            "adults_count", "youth_count", "children_count", "visitors_count",
+            "preacher_name", "sermon_topic",
             "offertory_kes",
             "love_offering_kes",
             "thanksgiving_kes",
+            "special_offering_kes", "special_offering_label",
             "cash_amount_kes",
             "mpesa_bank_amount_kes",
             "mpesa_batch_ref",
@@ -142,9 +151,17 @@ class SundayServiceOfferingForm(forms.ModelForm):
             "service_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
             "service_type": forms.Select(attrs={"class": INPUT_CLS}),
             "attendance_count": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0", "placeholder": "Optional"}),
+            "adults_count": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0"}),
+            "youth_count": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0"}),
+            "children_count": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0"}),
+            "visitors_count": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0"}),
+            "preacher_name": forms.TextInput(attrs={"class": INPUT_CLS}),
+            "sermon_topic": forms.TextInput(attrs={"class": INPUT_CLS}),
             "offertory_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
             "love_offering_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
             "thanksgiving_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
+            "special_offering_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
+            "special_offering_label": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Building / Missions / Harvest"}),
             "cash_amount_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
             "mpesa_bank_amount_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
             "mpesa_batch_ref": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Paybill / Till settlement batch ref"}),
@@ -213,3 +230,40 @@ class SundayFundReconciliationForm(forms.ModelForm):
                 attrs={"class": INPUT_CLS, "placeholder": "Bank / Paybill statement date"}
             ),
         }
+
+
+class ChurchProjectForm(forms.ModelForm):
+    class Meta:
+        model = ChurchProject
+        fields = ["name", "description", "target_amount_kes", "start_date", "target_date", "status", "lead_coordinator"]
+        widgets = {"start_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}), "target_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"})}
+
+
+class ProjectPledgeForm(forms.ModelForm):
+    member = MemberChoiceField(queryset=Member.objects.none(), required=False, widget=forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}))
+    class Meta:
+        model = ProjectPledge
+        fields = ["project", "member", "donor_name", "pledged_amount_kes", "pledge_date", "due_date", "notes"]
+        widgets = {"member": forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}), "pledge_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}), "due_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["member"].queryset = Member.objects.order_by("full_name")
+        for name, field in self.fields.items():
+            field.widget.attrs["id"] = f"id_pledge_{name}"
+
+
+class ProjectContributionForm(forms.ModelForm):
+    member = MemberChoiceField(queryset=Member.objects.none(), required=False, widget=forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}))
+    class Meta:
+        model = ProjectContribution
+        fields = ["project", "pledge", "member", "donor_name", "payment_date", "payment_method", "transaction_ref", "amount_kes", "recorded_by"]
+        widgets = {"member": forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}), "payment_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"})}
+
+    def __init__(self, *args, default_recorder="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["member"].queryset = Member.objects.order_by("full_name")
+        for name, field in self.fields.items():
+            field.widget.attrs["id"] = f"id_gift_{name}"
+        if default_recorder and not self.instance.pk:
+            self.fields["recorded_by"].initial = default_recorder

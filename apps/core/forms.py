@@ -7,13 +7,22 @@ from django.contrib.auth import authenticate, get_user_model
 
 from apps.welfare.models import WelfareTier, get_lookup_choices
 
-from .models import Dependant, Member, RoleChoices, UserProfile
+from .models import (
+    ChurchAnnouncementEvent, ChurchAsset, ChurchProfile, Dependant, Member,
+    PastoralCareRecord, RoleChoices, UserProfile, VisitorRecord,
+)
 
 INPUT_CLS = (
     "w-full rounded border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-slate-900 "
     "focus:border-[#7E1315] focus:outline-none focus:ring-1 focus:ring-[#7E1315]"
 )
 CHECKBOX_CLS = "h-4 w-4 rounded border-[#E5E7EB] text-[#7E1315] focus:ring-[#7E1315]"
+
+
+class MemberChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        suffix = f" · {obj.phone_number}" if obj.phone_number else ""
+        return f"{obj.full_name} ({obj.member_id}){suffix}"
 
 
 class EmailOrUsernameLoginForm(forms.Form):
@@ -90,6 +99,8 @@ class MemberForm(forms.ModelForm):
             "pastoral_override",
             "override_reason",
             "notes",
+            "ministry_department", "date_of_birth", "marital_status", "baptism_status",
+            "residential_area", "emergency_contact_name", "emergency_contact_phone",
         ]
         widgets = {
             "full_name": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Full Name (three names preferred)"}),
@@ -103,6 +114,13 @@ class MemberForm(forms.ModelForm):
                 attrs={"class": INPUT_CLS, "placeholder": "Required when Force Eligible is selected"}
             ),
             "notes": forms.Textarea(attrs={"class": INPUT_CLS, "rows": 2, "placeholder": "Optional directory notes"}),
+            "ministry_department": forms.Select(attrs={"class": INPUT_CLS}, choices=[("General", "General"), ("Choir & Praise", "Choir & Praise"), ("Ushers & Protocol", "Ushers & Protocol"), ("Youth Ministry", "Youth Ministry"), ("Men's Fellowship", "Men's Fellowship"), ("Ladies Fellowship", "Ladies Fellowship"), ("Sunday School", "Sunday School"), ("Media & Sound", "Media & Sound"), ("Intercessory", "Intercessory"), ("Elders & Deacons", "Elders & Deacons")]),
+            "date_of_birth": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
+            "marital_status": forms.Select(attrs={"class": INPUT_CLS}, choices=[("", "Not recorded"), ("Single", "Single"), ("Married", "Married"), ("Widowed", "Widowed"), ("Other", "Other")]),
+            "baptism_status": forms.Select(attrs={"class": INPUT_CLS}, choices=[("Baptized", "Baptized"), ("In Class", "In Class"), ("Not Yet", "Not Yet"), ("Unknown", "Unknown")]),
+            "residential_area": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Estate / area"}),
+            "emergency_contact_name": forms.TextInput(attrs={"class": INPUT_CLS}),
+            "emergency_contact_phone": forms.TextInput(attrs={"class": INPUT_CLS, "type": "tel"}),
         }
 
     def __init__(self, *args, allow_override_edit: bool = False, **kwargs):
@@ -131,6 +149,7 @@ class PastoralOverrideForm(forms.ModelForm):
 
 
 class DependantForm(forms.ModelForm):
+    member = MemberChoiceField(queryset=Member.objects.none(), widget=forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}))
     dependant_id = forms.CharField(
         required=False,
         max_length=32,
@@ -145,7 +164,7 @@ class DependantForm(forms.ModelForm):
         model = Dependant
         fields = ["dependant_id", "member", "dependant_name", "relationship", "date_added", "notes"]
         widgets = {
-            "member": forms.Select(attrs={"class": INPUT_CLS}),
+            "member": forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}),
             "dependant_name": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Relative's Full Name"}),
             "date_added": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
             "notes": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Optional notes (e.g., school, county)"}),
@@ -201,3 +220,49 @@ class StaffAccountForm(forms.Form):
         profile.save()
         profile.sync_group_membership()
         return user
+
+
+class ChurchProfileForm(forms.ModelForm):
+    class Meta:
+        model = ChurchProfile
+        exclude = ["updated_at"]
+        widgets = {field: forms.TextInput(attrs={"class": INPUT_CLS}) for field in (
+            "church_name", "motto_or_tagline", "sanctuary_location", "phone_contact", "email_contact",
+            "welfare_paybill_or_till", "welfare_account_name", "church_paybill_or_till", "church_account_name",
+            "senior_pastor_name", "treasurer_name", "welfare_chair_name", "church_secretary_name",
+        )}
+
+
+class VisitorRecordForm(forms.ModelForm):
+    class Meta:
+        model = VisitorRecord
+        exclude = ["created_at", "updated_at", "linked_member"]
+        widgets = {"visit_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"})}
+
+
+class ChurchAssetForm(forms.ModelForm):
+    class Meta:
+        model = ChurchAsset
+        exclude = ["created_at", "updated_at", "asset_code"]
+        widgets = {"purchase_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"})}
+
+
+class PastoralCareForm(forms.ModelForm):
+    class Meta:
+        model = PastoralCareRecord
+        exclude = ["created_at", "updated_at"]
+        widgets = {
+            "logged_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
+            "follow_up_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
+            "summary": forms.Textarea(attrs={"class": INPUT_CLS, "rows": 3}),
+        }
+
+
+class ChurchAnnouncementEventForm(forms.ModelForm):
+    class Meta:
+        model = ChurchAnnouncementEvent
+        exclude = ["created_at", "updated_at"]
+        widgets = {
+            "event_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
+            "start_time": forms.TimeInput(attrs={"class": INPUT_CLS, "type": "time"}),
+        }

@@ -10,6 +10,7 @@ from apps.core.permissions import (
     can_manage_sunday_services,
     get_user_role,
 )
+from apps.core.models import ChurchProfile
 
 
 def church_navigation_context(request) -> dict:
@@ -29,6 +30,7 @@ def church_navigation_context(request) -> dict:
         has_stmt_var = False
 
     return {
+        "church_profile": ChurchProfile.load(),
         "user_role": get_user_role(user),
         "perm_finances": can_manage_finances(user),
         "perm_members": can_manage_members(user),

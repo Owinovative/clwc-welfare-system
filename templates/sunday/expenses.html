@@ -23,7 +23,7 @@
 </div>
 
 {% if perm_finances %}
-<dialog id="expense-entry-drawer" data-entry-drawer aria-labelledby="expense-entry-title">
+<dialog id="expense-entry-drawer" data-entry-drawer aria-labelledby="expense-entry-title" {% if duplicate %}data-auto-open{% endif %}>
   <div class="drawer-heading"><h2 id="expense-entry-title">Record maintenance expense</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div class="drawer-content">
 <section class="bg-white border border-[#E5E7EB] rounded">
@@ -91,6 +91,7 @@
     <select name="method" aria-label="Payment method"><option value="">All methods</option><option value="M-PESA" {% if method_filter == 'M-PESA' %}selected{% endif %}>M-PESA</option><option value="Cash" {% if method_filter == 'Cash' %}selected{% endif %}>Cash</option><option value="Bank Transfer" {% if method_filter == 'Bank Transfer' %}selected{% endif %}>Bank transfer</option></select>
     <input type="month" name="month" value="{{ month_filter }}" aria-label="Filter month">
     <select name="per_page" aria-label="Rows per page"><option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option></select>
+    {% if perm_finances %}<label class="filter-toggle"><input type="checkbox" name="show_voided" value="1" {% if show_voided %}checked{% endif %}> Show voided</label>{% endif %}
     <button type="submit" class="filter-apply">Apply</button>
     {% if filters_active %}<a class="filter-reset" href="{% url 'sunday:expenses' %}">Reset</a>{% endif %}
   </form>

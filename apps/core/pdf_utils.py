@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from django.conf import settings
 from PIL import Image as PILImage
@@ -154,12 +155,19 @@ def build_letterhead_table(
     content_width: float = 186 * mm,
 ) -> Table:
     styles = get_pdf_styles()
+    from .models import ChurchProfile
+
+    profile = ChurchProfile.load()
     logo = _load_logo_flowable(max_height_mm=17.0)
+    church_name = (profile.church_name or "Christian Life Worship Centre - IPHCA").replace("—", "-")
+    contact = " · ".join(part for part in [profile.sanctuary_location, profile.phone_contact, profile.email_contact] if part)
     text_block = [
-        Paragraph("CHRISTIAN LIFE WORSHIP CENTRE - IPHCA", styles["church_name"]),
+        Paragraph(church_name.upper(), styles["church_name"]),
         Paragraph(title, styles["doc_title"]),
         Paragraph(subtitle, styles["doc_subtitle"]),
     ]
+    if contact:
+        text_block.append(Paragraph(contact, styles["doc_subtitle"]))
     logo_col_w = 22 * mm
     tbl = Table(
         [[logo, text_block]],
@@ -194,6 +202,15 @@ def build_signature_footer(
     content_width: float = 186 * mm,
 ) -> list:
     styles = get_pdf_styles()
+    from .models import ChurchProfile
+
+    profile = ChurchProfile.load()
+    if left_label == "Prepared by (Treasurer)" and profile.treasurer_name:
+        left_label = f"Treasurer: {profile.treasurer_name}"
+    if middle_label == "Verified by (Pastor / Chair)":
+        signatory = profile.senior_pastor_name or profile.welfare_chair_name
+        if signatory:
+            middle_label = f"Pastor / Chair: {signatory}"
     elements = []
     if note_text:
         note_tbl = Table([[Paragraph(note_text, styles["note"])]], colWidths=[content_width])
@@ -211,6 +228,27 @@ def build_signature_footer(
         )
         elements.append(note_tbl)
         elements.append(Spacer(1, 3.5 * mm))
+
+    leaders = [
+        ("Senior Pastor", profile.senior_pastor_name),
+        ("Treasurer", profile.treasurer_name),
+        ("Welfare Chair", profile.welfare_chair_name),
+        ("Church Secretary", profile.church_secretary_name),
+    ]
+    if any(name for _, name in leaders):
+        leader_cells = [Paragraph(f"<b>{role}</b><br/>{escape(name or '________________')}", styles["note"]) for role, name in leaders]
+        leaders_tbl = Table([leader_cells], colWidths=[content_width * 0.25] * 4)
+        leaders_tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), HEX_SURFACE_ALT),
+            ("BOX", (0, 0), (-1, -1), 0.4, HEX_BORDER),
+            ("INNERGRID", (0, 0), (-1, -1), 0.35, HEX_BORDER),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        elements.extend([leaders_tbl, Spacer(1, 2 * mm)])
 
     sig_tbl = Table(
         [

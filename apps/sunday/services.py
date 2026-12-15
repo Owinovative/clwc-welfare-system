@@ -39,7 +39,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
     today = as_of_date or timezone.localdate()
     recon = SundayFundReconciliation.load()
 
-    tithe_agg = TitheRecord.objects.aggregate(
+    tithe_agg = TitheRecord.objects.filter(is_voided=False).aggregate(
         total=Coalesce(
             Sum("amount_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -67,7 +67,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
     tithe_cash_kes = (tithe_agg["cash"] or ZERO).quantize(PENNY)
     tithe_digital_kes = (tithe_agg["digital"] or ZERO).quantize(PENNY)
 
-    service_agg = SundayServiceOffering.objects.aggregate(
+    service_agg = SundayServiceOffering.objects.filter(is_voided=False).aggregate(
         offertory=Coalesce(
             Sum("offertory_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -80,6 +80,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
             Sum("thanksgiving_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
         ),
+        special=Coalesce(Sum("special_offering_kes"), Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2))),
         total=Coalesce(
             Sum("total_offering_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -97,6 +98,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
     total_offertory_kes = (service_agg["offertory"] or ZERO).quantize(PENNY)
     total_love_offering_kes = (service_agg["love"] or ZERO).quantize(PENNY)
     total_thanksgiving_kes = (service_agg["thanksgiving"] or ZERO).quantize(PENNY)
+    total_special_offering_kes = (service_agg["special"] or ZERO).quantize(PENNY)
     total_bulk_offerings_kes = (service_agg["total"] or ZERO).quantize(PENNY)
 
     gross_sunday_income_kes = (
@@ -104,9 +106,10 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
         + total_offertory_kes
         + total_love_offering_kes
         + total_thanksgiving_kes
+        + total_special_offering_kes
     ).quantize(PENNY)
 
-    expense_agg = ChurchMaintenanceExpense.objects.aggregate(
+    expense_agg = ChurchMaintenanceExpense.objects.filter(is_voided=False).aggregate(
         total=Coalesce(
             Sum("amount_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -163,7 +166,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
     # Spend by Category Breakdown (all 10 standard categories)
     raw_cat_totals = {
         row["category"]: (row["amt"] or ZERO).quantize(PENNY)
-        for row in ChurchMaintenanceExpense.objects.values("category").annotate(
+        for row in ChurchMaintenanceExpense.objects.filter(is_voided=False).values("category").annotate(
             amt=Coalesce(
                 Sum("amount_kes"),
                 Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -198,7 +201,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
     for offset in range(-5, 1):
         m_start, m_end = _month_bounds(today, offset)
         m_tithes = (
-            TitheRecord.objects.filter(service_date__gte=m_start, service_date__lte=m_end).aggregate(
+            TitheRecord.objects.filter(is_voided=False, service_date__gte=m_start, service_date__lte=m_end).aggregate(
                 s=Coalesce(
                     Sum("amount_kes"),
                     Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -208,6 +211,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
         ).quantize(PENNY)
         m_offerings = (
             SundayServiceOffering.objects.filter(
+                is_voided=False,
                 service_date__gte=m_start, service_date__lte=m_end
             ).aggregate(
                 s=Coalesce(
@@ -220,6 +224,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
         m_gross = (m_tithes + m_offerings).quantize(PENNY)
         m_spent = (
             ChurchMaintenanceExpense.objects.filter(
+                is_voided=False,
                 expense_date__gte=m_start, expense_date__lte=m_end
             ).aggregate(
                 s=Coalesce(
@@ -246,8 +251,13 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
             }
         )
 
-    recent_services = list(SundayServiceOffering.objects.all().order_by("-service_date", "-id")[:12])
-    recent_expenses = list(ChurchMaintenanceExpense.objects.all().order_by("-expense_date", "-id")[:10])
+    monthly_max = max((max(row["gross_income_kes"], row["maintenance_spent_kes"]) for row in monthly_summary), default=ZERO)
+    for row in monthly_summary:
+        row["income_bar_pct"] = min(100, int(row["gross_income_kes"] * 100 / monthly_max)) if monthly_max else 0
+        row["spend_bar_pct"] = min(100, int(row["maintenance_spent_kes"] * 100 / monthly_max)) if monthly_max else 0
+
+    recent_services = list(SundayServiceOffering.objects.filter(is_voided=False).order_by("-service_date", "-id")[:12])
+    recent_expenses = list(ChurchMaintenanceExpense.objects.filter(is_voided=False).order_by("-expense_date", "-id")[:10])
 
     return {
         "as_of_date": today,
@@ -258,6 +268,7 @@ def compute_sunday_maintenance_dashboard(as_of_date: date | None = None) -> dict
         "total_offertory_kes": total_offertory_kes,
         "total_love_offering_kes": total_love_offering_kes,
         "total_thanksgiving_kes": total_thanksgiving_kes,
+        "total_special_offering_kes": total_special_offering_kes,
         "total_bulk_offerings_kes": total_bulk_offerings_kes,
         "services_count": service_agg["services_count"] or 0,
         "gross_sunday_income_kes": gross_sunday_income_kes,
@@ -291,7 +302,7 @@ def compute_member_tithe_statement(
     date_to: date | None = None,
 ) -> dict:
     """Compute a per-person Tithe Statement filtered by year or date range."""
-    qs = TitheRecord.objects.filter(member=member).order_by("-service_date", "-id")
+    qs = TitheRecord.objects.filter(member=member, is_voided=False).order_by("-service_date", "-id")
     if year and not (date_from or date_to):
         qs = qs.filter(service_date__year=year)
     if date_from:

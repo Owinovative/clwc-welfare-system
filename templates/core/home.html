@@ -1,194 +1,30 @@
 {% extends "base.html" %}
 {% load clwc_tags %}
-{% block title %}Stewardship overview · CLWC IPHCA{% endblock %}
+{% block title %}Home Hub · CLWC IPHCA{% endblock %}
 {% block content %}
-<div class="page-heading page-heading-shared">
-  <div class="page-heading-copy">
-    <div class="page-title-line">
-      <h1>Stewardship overview</h1>
-      <span class="page-state page-state-shared">Two funds</span>
-    </div>
-  </div>
-  <div class="page-actions">
-    <a href="{% url 'core:members' %}" class="rounded border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-      Members
-    </a>
-    <a href="{% url 'core:audit_logs' %}" class="rounded border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-      Audit log
-    </a>
-  </div>
-</div>
-
-<!-- Side-by-Side Ring-Fenced Funds -->
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-
-  <!-- PILLAR A: CHURCH WELFARE & MMF -->
-  <section class="bg-white border border-[#E5E7EB] border-t border-t-[#F4D0D0] rounded h-full min-w-0 flex flex-col justify-between">
-    <div>
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
-        <div>
-          <span class="inline-block rounded bg-[#7E1315] px-2 py-0.5 text-[11px] font-semibold text-white mb-1">
-            Fund A
-          </span>
-          <h2 class="font-serif-display text-lg font-bold text-slate-900">Welfare &amp; MMF</h2>
-        </div>
-        <span class="rounded px-2.5 py-1 text-xs font-semibold num-tabular {% if welfare.health_score == 6 %}badge-green{% else %}badge-red{% endif %}">
-          Health {{ welfare.health_score }}/6
-        </span>
-      </div>
-
-      <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 border-b border-slate-200 num-tabular">
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Net Welfare Pool Balance</div>
-          <div class="text-lg font-bold text-[#7E1315] mt-1">{{ welfare.net_welfare_pool_balance|kes }}</div>
-        </div>
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Current MMF Balance</div>
-          <div class="text-lg font-bold text-slate-900 mt-1">{{ welfare.current_mmf_balance|kes }}</div>
-        </div>
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Operating Cash / M-PESA Float</div>
-          <div class="text-base font-semibold text-slate-900 mt-1">{{ welfare.operating_cash_float|kes }}</div>
-        </div>
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Active Welfare Members</div>
-          <div class="text-base font-semibold text-slate-900 mt-1">
-            {{ welfare.active_members_count }}
-            <span class="text-xs font-normal text-slate-500">({{ welfare.eligible_count }} eligible)</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="p-5 space-y-2 text-xs text-slate-600">
-        <div class="flex justify-between num-tabular">
-          <span>Base Dues Collected:</span>
-          <strong class="text-slate-900">{{ welfare.base_dues_collected|kes }}</strong>
-        </div>
-        <div class="flex justify-between num-tabular">
-          <span>Voluntary Top-Ups:</span>
-          <strong class="text-slate-900">{{ welfare.voluntary_topups|kes }}</strong>
-        </div>
-        <div class="flex justify-between num-tabular">
-          <span>Welfare Pool Disbursed:</span>
-          <strong class="text-slate-900">{{ welfare.welfare_pool_disbursed|kes }}</strong>
-        </div>
-      </div>
-    </div>
-
-    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
-      <a href="{% url 'welfare:dashboard' %}" class="rounded bg-[#7E1315] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
-        Welfare dashboard
-      </a>
-      <a href="{% url 'welfare:contributions' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Contributions
-      </a>
-      <a href="{% url 'welfare:statement' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Member statement
-      </a>
-    </div>
+<div class="page-heading page-heading-shared"><div class="page-heading-copy"><div class="page-title-line"><h1>Home Hub</h1><span class="page-state page-state-shared">{{ church_profile.church_name }}</span></div></div><div class="page-actions"><a href="{% url 'core:members' %}" class="btn-secondary">Directory</a><a href="{% url 'core:audit_logs' %}" class="btn-secondary">Audit log</a></div></div>
+{% if can_record_finances or can_record_services or can_manage_members %}<nav class="quick-actions" aria-label="Quick actions">
+  {% if can_record_finances %}<a href="{% url 'sunday:tithes' %}" class="btn-primary">Record tithe</a>{% endif %}
+  {% if can_record_services %}<a href="{% url 'sunday:offerings' %}" class="btn-secondary">Log Sunday service</a>{% endif %}
+  {% if can_record_finances %}<a href="{% url 'welfare:contributions' %}" class="btn-secondary">Record welfare dues</a><a href="{% url 'sunday:expenses' %}" class="btn-secondary">Log expense</a>{% endif %}
+  {% if can_manage_members %}<a href="{% url 'core:visitors' %}" class="btn-secondary">Log visitor</a>{% endif %}
+</nav>{% endif %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+  <section class="panel-card h-full flex flex-col justify-between overflow-hidden">
+    <div><div class="px-5 py-4 border-b border-[#F4D0D0] flex items-center justify-between"><div><span class="fund-tag fund-tag-a">Fund A</span><h2 class="section-title mt-2">Welfare &amp; MMF</h2></div><span class="status-pill num-tabular">Health {{ welfare.health_score }}/6</span></div>
+      <div class="grid grid-cols-2 divide-x divide-y divide-[#E5E7EB] num-tabular"><div class="p-4"><span class="metric-label">Welfare pool</span><strong class="metric-value text-[#7E1315]">{{ welfare.net_welfare_pool_balance|kes }}</strong></div><div class="p-4"><span class="metric-label">MMF balance</span><strong class="metric-value">{{ welfare.current_mmf_balance|kes }}</strong></div><div class="p-4"><span class="metric-label">Cash float</span><strong class="metric-value">{{ welfare.operating_cash_float|kes }}</strong></div><div class="p-4"><span class="metric-label">Active members</span><strong class="metric-value">{{ welfare.active_members_count }}</strong></div></div>
+    </div><div class="p-4 flex gap-2"><a href="{% url 'welfare:dashboard' %}" class="btn-secondary">Welfare dashboard</a><a href="{% url 'welfare:eligibility' %}" class="btn-secondary">Eligibility &amp; arrears</a></div>
   </section>
-
-  <!-- PILLAR B: SUNDAY SERVICE & GENERAL MAINTENANCE -->
-  <section class="bg-white border border-[#E5E7EB] border-t border-t-[#BCE6D5] rounded h-full min-w-0 flex flex-col justify-between">
-    <div>
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
-        <div>
-          <span class="inline-block rounded bg-[#0F6A52] px-2 py-0.5 text-[11px] font-semibold text-white mb-1">
-            Fund B
-          </span>
-          <h2 class="font-serif-display text-lg font-bold text-slate-900">Sunday &amp; maintenance</h2>
-        </div>
-        <span class="rounded px-2.5 py-1 text-xs font-semibold num-tabular {% if not sunday.has_float_variance %}badge-green{% else %}badge-amber{% endif %}">
-          {% if not sunday.has_float_variance %}Float Balanced{% else %}Check Float{% endif %}
-        </span>
-      </div>
-
-      <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 border-b border-slate-200 num-tabular">
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Net Maintenance Balance</div>
-          <div class="text-lg font-bold text-[#0F6A52] mt-1">{{ sunday.net_maintenance_balance_kes|kes }}</div>
-        </div>
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Gross Sunday Income</div>
-          <div class="text-lg font-bold text-slate-900 mt-1">{{ sunday.gross_sunday_income_kes|kes }}</div>
-        </div>
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">Per-Person Tithes Collected</div>
-          <div class="text-base font-semibold text-slate-900 mt-1">{{ sunday.total_tithes_kes|kes }}</div>
-        </div>
-        <div class="p-4">
-          <div class="text-xs text-slate-500 font-medium">General Maintenance Spent</div>
-          <div class="text-base font-semibold text-slate-900 mt-1">{{ sunday.total_maintenance_spent_kes|kes }}</div>
-        </div>
-      </div>
-
-      <div class="p-5 space-y-2 text-xs text-slate-600">
-        <div class="flex justify-between num-tabular">
-          <span>Sunday Offertory:</span>
-          <strong class="text-slate-900">{{ sunday.total_offertory_kes|kes }}</strong>
-        </div>
-        <div class="flex justify-between num-tabular">
-          <span>Love Offerings:</span>
-          <strong class="text-slate-900">{{ sunday.total_love_offering_kes|kes }}</strong>
-        </div>
-        <div class="flex justify-between num-tabular">
-          <span>Thanksgiving Offerings:</span>
-          <strong class="text-slate-900">{{ sunday.total_thanksgiving_kes|kes }}</strong>
-        </div>
-      </div>
-    </div>
-
-    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
-      <a href="{% url 'sunday:dashboard' %}" class="rounded bg-[#0F6A52] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
-        Fund B dashboard
-      </a>
-      <a href="{% url 'sunday:tithes' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Tithes
-      </a>
-      <a href="{% url 'sunday:offerings' %}" class="rounded border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-        Sunday offerings
-      </a>
-    </div>
+  <section class="panel-card h-full flex flex-col justify-between overflow-hidden">
+    <div><div class="px-5 py-4 border-b border-[#BCE6D5] flex items-center justify-between"><div><span class="fund-tag fund-tag-b">Fund B</span><h2 class="section-title mt-2">Sunday &amp; maintenance</h2></div><span class="status-pill">{% if sunday.has_float_variance %}Review float{% else %}Float balanced{% endif %}</span></div>
+      <div class="grid grid-cols-2 divide-x divide-y divide-[#E5E7EB] num-tabular"><div class="p-4"><span class="metric-label">Tithes</span><strong class="metric-value text-[#0F6A52]">{{ sunday.total_tithes_kes|kes }}</strong></div><div class="p-4"><span class="metric-label">Sunday offerings</span><strong class="metric-value">{{ sunday.total_bulk_offerings_kes|kes }}</strong></div><div class="p-4"><span class="metric-label">Maintenance spend</span><strong class="metric-value">{{ sunday.total_maintenance_spent_kes|kes }}</strong></div><div class="p-4"><span class="metric-label">Net balance</span><strong class="metric-value text-[#0F6A52]">{{ sunday.net_maintenance_balance_kes|kes }}</strong></div></div>
+    </div><div class="p-4 flex gap-2"><a href="{% url 'sunday:dashboard' %}" class="btn-secondary">Sunday dashboard</a><a href="{% url 'sunday:projects' %}" class="btn-secondary">Projects &amp; pledges</a></div>
   </section>
 </div>
-
-<!-- Recent Immutable Audit Trail -->
-<section class="bg-white border border-[#E5E7EB] rounded">
-  <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-    <h2 class="text-sm font-bold text-slate-900">Recent audit activity</h2>
-    <a href="{% url 'core:audit_logs' %}" class="text-xs font-semibold text-[#7E1315] hover:underline">Open audit log</a>
-  </div>
-  <div class="overflow-x-auto">
-    <table class="w-full text-left text-xs num-tabular">
-      <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
-        <tr>
-          <th class="px-4 py-2.5 font-semibold">Timestamp</th>
-          <th class="px-4 py-2.5 font-semibold">User (Role)</th>
-          <th class="px-4 py-2.5 font-semibold">Fund Pillar</th>
-          <th class="px-4 py-2.5 font-semibold">Action</th>
-          <th class="px-4 py-2.5 font-semibold">Record</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-slate-200">
-        {% for log in recent_logs %}
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2 text-slate-600 whitespace-nowrap">{{ log.timestamp|date:"Y-m-d H:i" }}</td>
-            <td class="px-4 py-2 font-medium text-slate-900">{{ log.username_snapshot }} <span class="text-slate-500">({{ log.role_snapshot }})</span></td>
-            <td class="px-4 py-2">
-              <span class="rounded px-2 py-0.5 text-[11px] font-semibold {% if log.fund_pillar == 'WELFARE' %}bg-rose-50 text-[#7E1315] border border-rose-200{% elif log.fund_pillar == 'SUNDAY_MAINTENANCE' %}bg-emerald-50 text-[#0F6A52] border border-emerald-200{% else %}badge-slate{% endif %}">
-                {{ log.get_fund_pillar_display }}
-              </span>
-            </td>
-            <td class="px-4 py-2 font-semibold text-slate-800">{{ log.action }}</td>
-            <td class="px-4 py-2 text-slate-700">{{ log.model_name }}: {{ log.object_repr }}</td>
-          </tr>
-        {% empty %}
-          <tr>
-            <td colspan="5" class="empty-table-cell">{% url 'core:audit_logs' as audit_url %}{% include "partials/_empty_table_state.html" with message="No audit entries recorded yet." can_add=True action_label="Open audit log" action_url=audit_url %}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+<section class="panel-card p-4 mt-4"><div class="flex items-center justify-between gap-3"><h2 class="section-title">Active projects</h2><a href="{% url 'sunday:projects' %}" class="table-action">All projects</a></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-stretch mt-3">{% for project in active_projects %}<a href="{% url 'sunday:project_detail' project.pk %}" class="project-mini"><span>{{ project.name }}</span><strong class="num-tabular">{{ project.raised|kes }} / {{ project.target_amount_kes|kes }}</strong><span class="progress-track"><i class="progress-fill" style="width:{% if project.target_amount_kes %}{% widthratio project.raised project.target_amount_kes 100 %}{% else %}0{% endif %}%"></i></span></a>{% empty %}<p class="text-sm text-slate-500">No active projects.</p>{% endfor %}</div></section>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch mt-4">
+  <section class="panel-card p-4 h-full"><div class="flex items-center justify-between"><h2 class="section-title">Upcoming events</h2><a href="{% url 'core:events' %}" class="table-action">Church calendar</a></div><ul class="hub-list">{% for event in upcoming_events %}<li><div><strong>{{ event.title }}</strong><span>{{ event.event_type }}{% if event.venue %} · {{ event.venue }}{% endif %}</span></div><time class="num-tabular">{{ event.event_date|date:"d M" }}</time></li>{% empty %}<li class="text-sm text-slate-500">No upcoming events.</li>{% endfor %}</ul></section>
+  <section class="panel-card p-4 h-full"><div class="flex items-center justify-between"><h2 class="section-title">People to follow up</h2><a href="{% url 'core:visitors' %}" class="table-action">Visitor list</a></div><div class="hub-two-list"><div><h3>Birthdays this month</h3><ul class="hub-list">{% for member in birthdays %}<li><span>{{ member.full_name }}</span><time class="num-tabular">{{ member.date_of_birth|date:"d M" }}</time></li>{% empty %}<li class="text-sm text-slate-500">No birthdays recorded.</li>{% endfor %}</ul></div><div><h3>Visitor follow-up</h3><ul class="hub-list">{% for visitor in pending_visitors %}<li><span>{{ visitor.full_name }}</span><span class="status-pill">{{ visitor.follow_up_status }}</span></li>{% empty %}<li class="text-sm text-slate-500">No pending follow-ups.</li>{% endfor %}</ul></div></div></section>
+</div>
+<div class="mt-4 flex items-center gap-2 text-xs text-slate-600"><span class="status-pill {% if welfare.health_score == 6 and not sunday.has_float_variance %}health-good{% else %}health-alert{% endif %}">System health {{ welfare.health_score }}/6</span><span>Welfare and Sunday balances remain separately reported.</span></div>
 {% endblock %}

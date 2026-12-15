@@ -197,7 +197,7 @@ def generate_member_welfare_statement_pdf(
     story.append(Spacer(1, 2.5 * mm))
 
     # Itemized Contribution History (up to 12 latest receipts so 1-page A4 stays crisp)
-    all_contribs = list(member.welfare_contributions.all().order_by("-payment_date", "-id"))
+    all_contribs = list(member.welfare_contributions.filter(is_voided=False).order_by("-payment_date", "-id"))
     shown_contribs = all_contribs[:12]
     hist_heading = (
         f"ITEMIZED CONTRIBUTION HISTORY (SHOWING LATEST {len(shown_contribs)} OF {len(all_contribs)} RECEIPTS)"
@@ -682,7 +682,7 @@ def generate_welfare_excel_workbook(*, as_of_date: date | None = None) -> bytes:
             "Recorded_By",
         ],
     )
-    contribs = list(WelfareContribution.objects.select_related("member").order_by("payment_date", "id"))
+    contribs = list(WelfareContribution.objects.filter(is_voided=False).select_related("member").order_by("payment_date", "id"))
     for idx, c in enumerate(contribs, start=2):
         ws_con.cell(idx, 1, c.receipt_no).font = FONT_INPUT
         cd = ws_con.cell(idx, 2, c.payment_date)

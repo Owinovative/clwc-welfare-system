@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-shared"><div class="page-heading-copy"><div class="page-title-line"><h1>{{ title }}</h1><span class="page-state page-state-shared">Single church</span></div></div></div>
+<form method="post" id="operations-entry-form" hx-post="{{ request.path }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="panel-card max-w-4xl p-5">{% csrf_token %}<div class="grid grid-cols-1 md:grid-cols-2 gap-4">{% for field in form %}<label class="form-field"><span>{{ field.label }}</span>{{ field }}{% if field.errors %}<span class="field-error">{{ field.errors|join:", " }}</span>{% endif %}</label>{% endfor %}</div><div class="mt-5 flex justify-end"><button class="btn-primary" type="submit" hx-disabled-elt="this">Save church profile</button></div></form>
+{% endblock %}

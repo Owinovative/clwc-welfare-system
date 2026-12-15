@@ -18,7 +18,7 @@
     </thead>
     <tbody class="divide-y divide-slate-200">
       {% for c in contributions %}
-        <tr class="hover:bg-slate-50">
+        <tr class="hover:bg-slate-50 {% if c.is_voided %}text-slate-400 line-through{% endif %}">
           <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ c.receipt_no }}</td>
           <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ c.payment_date|date:"Y-m-d" }}</td>
           <td class="px-3.5 py-2.5 font-medium text-slate-900">
@@ -47,7 +47,8 @@
           </td>
           {% if perm_finances %}
             <td class="px-3.5 py-2.5 text-right">
-              <a href="{% url 'welfare:contribution_edit' c.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
+              {% if c.is_voided %}<span class="status-pill">VOIDED</span>{% else %}<a href="{% url 'core:welfare_receipt_pdf' c.pk %}" class="font-semibold text-slate-700 hover:underline">Receipt PDF</a><button type="button" class="table-action" data-copy-text="{{ church_profile.church_name }} thanks {{ c.member.full_name }} for your welfare contribution of KES {{ c.total_paid_kes|floatformat:2 }} covering {{ c.month_covered }}. Receipt {{ c.receipt_no }}.">Copy WhatsApp receipt</button><a href="{% url 'core:void_financial_record' 'welfare-contribution' c.pk %}?next={{ request.get_full_path|urlencode }}" class="font-semibold text-rose-700 hover:underline">Void</a>{% endif %}
+              {% if not c.is_voided %}<a href="{% url 'welfare:contribution_edit' c.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>{% endif %}
             </td>
           {% endif %}
         </tr>

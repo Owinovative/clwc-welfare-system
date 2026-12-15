@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Void financial entry · CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="page-heading page-heading-shared">
+  <div class="page-heading-copy">
+    <div class="page-title-line"><h1>Void financial entry</h1><span class="page-state page-state-shared">Audit required</span></div>
+  </div>
+</div>
+<dialog class="entry-drawer" data-entry-drawer data-auto-open aria-labelledby="void-title">
+  <div class="drawer-head">
+    <div><h2 id="void-title">Confirm reversal</h2><p class="mt-1 text-sm text-slate-600">{{ record }}</p></div>
+    <a class="icon-button" href="{{ next_url|default:'/' }}" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></a>
+  </div>
+  {% if error %}<p class="field-error mb-3" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="drawer-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url|default:'/' }}">
+    <label class="form-field"><span>Reason for voiding</span><textarea class="form-control" name="void_reason" maxlength="255" required rows="3">{{ void_reason }}</textarea></label>
+    <p class="text-xs text-slate-500">The original record stays in the audit history.</p>
+    <div class="drawer-actions"><a class="btn-secondary" href="{{ next_url|default:'/' }}">Cancel</a><button class="btn-primary" type="submit" hx-disabled-elt="this">Void entry</button></div>
+  </form>
+</dialog>
+{% endblock %}

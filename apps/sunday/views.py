@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.core.audit import diff_snapshots, record_audit_log, snapshot_instance
-from apps.core.models import AuditLog, Member, RoleChoices
+from apps.core.models import AuditLog, ChurchProfile, Member, RoleChoices
 from apps.core.pagination import (
     has_active_filters,
     is_htmx_fragment,
@@ -117,6 +117,7 @@ def sunday_dashboard_view(request) -> HttpResponse:
 
 @login_required
 @transaction.atomic
+@role_required(RoleChoices.SUPER_ADMIN, RoleChoices.TREASURER, RoleChoices.PASTOR_COMMITTEE)
 def tithes_view(request) -> HttpResponse:
     """Per-Person Tithe Ledger (`TitheRecord`) with inline quick-create congregant/visitor."""
     allow_fin = can_manage_finances(request.user)
@@ -156,16 +157,32 @@ def tithes_view(request) -> HttpResponse:
                 request,
                 f"Recorded tithe receipt {tithe.receipt_no} for {tithe.member.full_name} (KES {tithe.amount_kes:,.2f}).",
             )
+            if form.cleaned_data.get("save_and_add_another"):
+                batch_key = f"rapid-tithe-{request.user.pk}"
+                batch_count = request.session.get(batch_key, 0) + 1
+                request.session[batch_key] = batch_count
+                return redirect_after_form(request, "sunday:tithes", query_params={
+                    "batch": "1", "batch_count": batch_count,
+                    "service_date": form.cleaned_data["service_date"].isoformat(),
+                    "payment_method": form.cleaned_data["payment_method"],
+                })
+            request.session.pop(f"rapid-tithe-{request.user.pk}", None)
             return redirect_after_form(request, "sunday:tithes")
     else:
-        form = TitheRecordForm(default_recorder=_actor_label(request.user))
+        initial = {}
+        if request.GET.get("batch") == "1":
+            initial = {key: request.GET[key] for key in ("service_date", "payment_method") if request.GET.get(key)}
+        form = TitheRecordForm(initial=initial, default_recorder=_actor_label(request.user))
 
     q = (request.GET.get("q") or "").strip()
     method_filter = (request.GET.get("method") or "").strip()
     month_filter = (request.GET.get("month") or "").strip()
     date_from = _parse_iso_date(request.GET.get("date_from"))
     date_to = _parse_iso_date(request.GET.get("date_to"))
+    show_voided = request.GET.get("show_voided") == "1"
     qs = TitheRecord.objects.select_related("member", "member__tier")
+    if not show_voided:
+        qs = qs.filter(is_voided=False)
     if method_filter:
         qs = qs.filter(payment_method=method_filter)
     if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
@@ -199,6 +216,9 @@ def tithes_view(request) -> HttpResponse:
         "page_obj": page_obj,
         "per_page": per_page,
         "filters_active": has_active_filters(request),
+        "show_voided": show_voided,
+        "church_profile": ChurchProfile.load(),
+        "batch_count": request.GET.get("batch_count", ""),
     }
     if request.method == "POST" and form.errors:
         return render_form_error(request, "sunday/tithes.html", ctx, "tithe-entry-form")
@@ -236,6 +256,7 @@ def tithe_edit_view(request, pk: int) -> HttpResponse:
 
 
 @login_required
+@role_required(RoleChoices.SUPER_ADMIN, RoleChoices.TREASURER, RoleChoices.PASTOR_COMMITTEE)
 def tithe_statement_view(request) -> HttpResponse:
     """Member Tithe Statement (Web preview + 1-Page A4 PDF export) filterable by year or date range."""
     all_people = list(Member.objects.select_related("tier").order_by("full_name"))
@@ -279,6 +300,7 @@ def tithe_statement_view(request) -> HttpResponse:
 
 
 @login_required
+@role_required(RoleChoices.SUPER_ADMIN, RoleChoices.TREASURER, RoleChoices.PASTOR_COMMITTEE)
 def tithe_statement_pdf_view(request, member_pk: int) -> HttpResponse:
     member = get_object_or_404(Member, pk=member_pk)
     raw_year = (request.GET.get("year") or "").strip()
@@ -342,7 +364,10 @@ def sunday_offerings_view(request) -> HttpResponse:
     q = (request.GET.get("q") or "").strip()
     type_filter = (request.GET.get("service_type") or "").strip()
     month_filter = (request.GET.get("month") or "").strip()
+    show_voided = request.GET.get("show_voided") == "1"
     qs = SundayServiceOffering.objects.all()
+    if not show_voided:
+        qs = qs.filter(is_voided=False)
     if type_filter:
         qs = qs.filter(service_type=type_filter)
     if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
@@ -370,6 +395,7 @@ def sunday_offerings_view(request) -> HttpResponse:
         "page_obj": page_obj,
         "per_page": per_page,
         "filters_active": has_active_filters(request),
+        "show_voided": show_voided,
     }
     if request.method == "POST" and form.errors:
         return render_form_error(request, "sunday/offerings.html", ctx, "offering-entry-form")
@@ -427,6 +453,7 @@ def sunday_offering_edit_view(request, pk: int) -> HttpResponse:
 def maintenance_expenses_view(request) -> HttpResponse:
     """General Church Maintenance & Operations Expenditure (`ChurchMaintenanceExpense`)."""
     allow_fin = can_manage_finances(request.user)
+    duplicate = None
 
     if request.method == "POST":
         if not allow_fin:
@@ -451,13 +478,31 @@ def maintenance_expenses_view(request) -> HttpResponse:
             )
             return redirect_after_form(request, "sunday:expenses")
     else:
-        form = ChurchMaintenanceExpenseForm(default_approver=_actor_label(request.user))
+        initial = {"expense_date": timezone.localdate()}
+        duplicate_id = request.GET.get("duplicate", "")
+        if duplicate_id.isdigit() and allow_fin:
+            duplicate = get_object_or_404(ChurchMaintenanceExpense, pk=int(duplicate_id), is_voided=False)
+            initial.update({
+                "category": duplicate.category,
+                "payee_vendor": duplicate.payee_vendor,
+                "description": duplicate.description,
+                "payment_method": duplicate.payment_method,
+                "amount_kes": duplicate.amount_kes,
+                "approved_by": duplicate.approved_by,
+                "notes": duplicate.notes,
+                "transaction_ref": "",
+                "voucher_no": "",
+            })
+        form = ChurchMaintenanceExpenseForm(initial=initial, default_approver=_actor_label(request.user))
 
     q = (request.GET.get("q") or "").strip()
     cat_filter = (request.GET.get("category") or "").strip()
     method_filter = (request.GET.get("method") or "").strip()
     month_filter = (request.GET.get("month") or "").strip()
+    show_voided = request.GET.get("show_voided") == "1"
     qs = ChurchMaintenanceExpense.objects.all()
+    if not show_voided:
+        qs = qs.filter(is_voided=False)
     if cat_filter:
         qs = qs.filter(category=cat_filter)
     if method_filter:
@@ -489,6 +534,8 @@ def maintenance_expenses_view(request) -> HttpResponse:
         "page_obj": page_obj,
         "per_page": per_page,
         "filters_active": has_active_filters(request),
+        "show_voided": show_voided,
+        "duplicate": duplicate,
     }
     if request.method == "POST" and form.errors:
         return render_form_error(request, "sunday/expenses.html", ctx, "expense-entry-form")

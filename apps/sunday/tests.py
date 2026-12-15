@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import io
+import re
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 
 import openpyxl
 from django.contrib.auth import get_user_model
@@ -14,6 +16,7 @@ from django.urls import reverse
 from pypdf import PdfReader
 
 from apps.core.models import Member, RoleChoices, UserProfile
+from apps.core.models import AuditLog
 from apps.welfare.models import (
     MMFTransaction,
     WelfareContribution,
@@ -24,6 +27,7 @@ from apps.welfare.models import (
 from apps.welfare.services import (
     compute_welfare_dashboard_snapshot,
     compute_welfare_eligibility_rows,
+    get_mmf_ledger_with_running_balance,
 )
 
 from .exports import (
@@ -31,9 +35,12 @@ from .exports import (
     generate_sunday_maintenance_excel,
     generate_sunday_maintenance_report_pdf,
 )
+from .operations_exports import project_report_pdf, sunday_banking_slip_pdf
 from .forms import TitheRecordForm
 from .models import (
+    ChurchProject,
     ChurchMaintenanceExpense,
+    ProjectContribution,
     SundayServiceOffering,
     TitheRecord,
 )
@@ -393,3 +400,212 @@ class SundayLedgerPaginationHTTPTests(TestCase):
                 full_page = self.client.get(url, secure=True)
                 self.assertEqual(full_page.status_code, 200)
                 self.assertContains(full_page, "<!doctype html")
+
+
+class ExtendedSundayOperationsTests(TestCase):
+    def setUp(self):
+        ensure_welfare_defaults()
+        self.member = Member.objects.create(
+            full_name="Sunday Operations Member", phone_number="0712000111", is_welfare_member=False,
+        )
+        self.treasurer = User.objects.create_user(
+            username="extended_sunday_treasurer", email="extended-sunday@clwc.org", password="StrongPassword!2026",
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=self.treasurer)
+        profile.role = RoleChoices.TREASURER
+        profile.save()
+        profile.sync_group_membership()
+        self.client.force_login(self.treasurer)
+
+    def test_attendance_special_offering_and_banking_slip_reconcile_on_one_a4_page(self):
+        service_day = date(2026, 12, 13)
+        service = SundayServiceOffering(
+            service_date=service_day,
+            service_type=SundayServiceOffering.ServiceType.COMBINED_SERVICE,
+            attendance_count=1,
+            adults_count=100,
+            youth_count=20,
+            children_count=15,
+            visitors_count=5,
+            preacher_name="Pastor Miriam",
+            sermon_topic="Faith in Service",
+            offertory_kes=Decimal("1000.00"),
+            love_offering_kes=Decimal("100.00"),
+            thanksgiving_kes=Decimal("50.00"),
+            special_offering_kes=Decimal("200.00"),
+            special_offering_label="Building",
+            cash_amount_kes=Decimal("800.00"),
+            mpesa_bank_amount_kes=Decimal("550.00"),
+            counted_by_primary="Counter One",
+            counted_by_secondary="Counter Two",
+        )
+        service.full_clean()
+        service.save()
+        self.assertEqual(service.attendance_count, 140)
+        self.assertEqual(service.total_offering_kes, Decimal("1350.00"))
+
+        TitheRecord.objects.create(
+            service_date=service_day, member=self.member, payment_method="Cash",
+            amount_kes=Decimal("400.00"), recorded_by="Treasurer",
+        )
+        TitheRecord.objects.create(
+            service_date=service_day, member=self.member, payment_method="M-PESA", transaction_ref="BANK-SLIP-001",
+            amount_kes=Decimal("300.00"), recorded_by="Treasurer",
+        )
+        response = self.client.get(reverse("sunday:service_detail", args=[service_day.isoformat()]), secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["attendance_count"], 140)
+        self.assertEqual(response.context["cash_to_bank"], Decimal("1200.00"))
+        self.assertEqual(response.context["mpesa_bank_received"], Decimal("850.00"))
+
+        slip = sunday_banking_slip_pdf(service_day)
+        reader = PdfReader(BytesIO(slip))
+        self.assertEqual(len(reader.pages), 1)
+        slip_text = reader.pages[0].extract_text()
+        self.assertIn("Counter 1", slip_text)
+        self.assertIn("Counter 2", slip_text)
+        self.assertIn("Treasurer", slip_text)
+
+    def test_project_gifts_are_ring_fenced_and_void_requires_audited_reason(self):
+        project = ChurchProject.objects.create(
+            name="Sanctuary Chairs", target_amount_kes=Decimal("100000.00"),
+        )
+        project_page = self.client.get(reverse("sunday:project_detail", args=[project.pk]), secure=True)
+        self.assertEqual(project_page.status_code, 200)
+        project_ids = re.findall(r'\bid="([^"]+)"', project_page.content.decode())
+        self.assertEqual(len(project_ids), len(set(project_ids)), "Project detail must not repeat form field IDs.")
+        gift = ProjectContribution.objects.create(
+            project=project, donor_name="Harambee Guest", payment_date=date(2026, 12, 13),
+            payment_method="Cash", transaction_ref="PRJ-CASH-001", amount_kes=Decimal("25000.00"),
+            recorded_by="Treasurer",
+        )
+        sunday = compute_sunday_maintenance_dashboard(as_of_date=date(2026, 12, 13))
+        welfare = compute_welfare_dashboard_snapshot(as_of_date=date(2026, 12, 13))
+        self.assertEqual(sunday["gross_sunday_income_kes"], Decimal("0.00"))
+        self.assertEqual(sunday["net_maintenance_balance_kes"], Decimal("0.00"))
+        self.assertEqual(welfare["net_welfare_pool_balance"], Decimal("0.00"))
+
+        project_pdf = project_report_pdf(project)
+        self.assertEqual(len(PdfReader(BytesIO(project_pdf)).pages), 1)
+        void_url = reverse("core:void_financial_record", args=["project-contribution", gift.pk])
+        missing_reason = self.client.post(void_url, {"next": "/sunday/projects/"}, secure=True)
+        self.assertEqual(missing_reason.status_code, 400)
+        gift.refresh_from_db()
+        self.assertFalse(gift.is_voided)
+
+        response = self.client.post(
+            void_url,
+            {"void_reason": "Duplicate entry; replacement receipt issued", "next": "//evil.example/"},
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/")
+        gift.refresh_from_db()
+        self.assertTrue(gift.is_voided)
+        self.assertEqual(gift.void_reason, "Duplicate entry; replacement receipt issued")
+        self.assertTrue(AuditLog.objects.filter(model_name="ProjectContribution", object_id=str(gift.pk), action="VOID").exists())
+        self.assertEqual(project.contributions.filter(is_voided=False).count(), 0)
+
+    def test_repeat_expense_prefills_operational_fields_and_voucher_is_one_page(self):
+        expense = ChurchMaintenanceExpense.objects.create(
+            expense_date=date(2026, 12, 13), category=ChurchMaintenanceExpense.Category.UTILITIES,
+            payee_vendor="Kenya Power", description="Sanctuary electricity", payment_method="Cash",
+            amount_kes=Decimal("3500.00"), approved_by="Treasurer",
+        )
+        response = self.client.get(reverse("sunday:expenses") + f"?duplicate={expense.pk}", secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["form"]["payee_vendor"].value(), "Kenya Power")
+        self.assertEqual(response.context["form"]["transaction_ref"].value(), "")
+        self.assertNotEqual(response.context["form"]["expense_date"].value(), expense.expense_date)
+
+        from .operations_exports import maintenance_voucher_pdf
+        self.assertEqual(len(PdfReader(BytesIO(maintenance_voucher_pdf(expense))).pages), 1)
+
+    def test_tithe_save_and_add_another_keeps_service_date_and_method_sticky(self):
+        response = self.client.post(
+            reverse("sunday:tithes"),
+            {
+                "service_date": "2026-12-13", "member": self.member.pk, "payment_method": "Cash",
+                "transaction_ref": "", "amount_kes": "900.00", "recorded_by": "Treasurer",
+                "save_and_add_another": "on",
+            },
+            HTTP_HX_REQUEST="true", secure=True,
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertIn("batch=1", response["HX-Redirect"])
+        refreshed = self.client.get(response["HX-Redirect"], secure=True)
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(refreshed.context["form"]["service_date"].value(), "2026-12-13")
+        self.assertEqual(refreshed.context["form"]["payment_method"].value(), "Cash")
+        self.assertEqual(refreshed.context["batch_count"], "1")
+        self.assertFalse(refreshed.context["form"]["member"].value())
+        self.assertFalse(refreshed.context["form"]["amount_kes"].value())
+        self.assertFalse(refreshed.context["form"]["transaction_ref"].value())
+        self.assertContains(refreshed, "toast-success")
+
+    def test_void_workflow_covers_both_funds_and_all_financial_record_types(self):
+        service_day = date(2026, 12, 13)
+        tier = WelfareTier.objects.get(name="Men")
+        welfare_member = Member.objects.create(
+            member_id="VOID-WELFARE-001", full_name="Void Welfare Member", is_welfare_member=True, tier=tier,
+        )
+        contribution = WelfareContribution.objects.create(
+            payment_date=service_day, member=welfare_member, month_covered="2026-12", payment_method="Cash",
+            base_amount_kes=Decimal("250.00"), topup_amount_kes=Decimal("0.00"), recorded_by="Treasurer",
+        )
+        mmf = MMFTransaction.objects.create(
+            txn_date=service_day, txn_type=MMFTransaction.TxnType.DEPOSIT, reference="VOID-MMF-001",
+            amount_kes=Decimal("500.00"), approved_by="Treasurer",
+        )
+        disbursement = WelfareDisbursement.objects.create(
+            event_id="VOID-EVT-001", disbursement_date=service_day, event_type="Bereavement",
+            member=welfare_member, beneficiary_name=welfare_member.full_name, beneficiary_type="Active Member",
+            fund_source="Welfare Pool", expense_category="Direct Family Support",
+            amount_kes=Decimal("100.00"), approved_by="Treasurer",
+        )
+        tithe = TitheRecord.objects.create(
+            service_date=service_day, member=self.member, payment_method="Cash", amount_kes=Decimal("1200.00"),
+            recorded_by="Treasurer",
+        )
+        service = SundayServiceOffering.objects.create(
+            service_date=service_day, service_type=SundayServiceOffering.ServiceType.FIRST_SERVICE,
+            offertory_kes=Decimal("500.00"), cash_amount_kes=Decimal("500.00"), mpesa_bank_amount_kes=Decimal("0.00"),
+            counted_by_primary="Counter A", counted_by_secondary="Counter B",
+        )
+        expense = ChurchMaintenanceExpense.objects.create(
+            expense_date=service_day, category=ChurchMaintenanceExpense.Category.UTILITIES,
+            payee_vendor="Utility Vendor", description="Water bill", payment_method="Cash",
+            amount_kes=Decimal("200.00"), approved_by="Treasurer",
+        )
+        project = ChurchProject.objects.create(name="Void Workflow Project")
+        project_gift = ProjectContribution.objects.create(
+            project=project, donor_name="Walk-in Donor", payment_date=service_day, payment_method="Cash",
+            transaction_ref="VOID-PROJECT-001", amount_kes=Decimal("300.00"), recorded_by="Treasurer",
+        )
+
+        entries = (
+            ("welfare-contribution", contribution), ("mmf-transaction", mmf),
+            ("welfare-disbursement", disbursement), ("tithe", tithe), ("sunday-service", service),
+            ("maintenance-expense", expense), ("project-contribution", project_gift),
+        )
+        for kind, record in entries:
+            response = self.client.post(
+                reverse("core:void_financial_record", args=[kind, record.pk]),
+                {"void_reason": "Entered against the wrong record", "next": "/"},
+                secure=True,
+            )
+            self.assertEqual(response.status_code, 302, kind)
+            record.refresh_from_db()
+            self.assertTrue(record.is_voided, kind)
+
+        welfare = compute_welfare_dashboard_snapshot(as_of_date=service_day)
+        sunday = compute_sunday_maintenance_dashboard(as_of_date=service_day)
+        _, _, mmf_balance = get_mmf_ledger_with_running_balance()
+        self.assertEqual(welfare["net_welfare_pool_balance"], Decimal("0.00"))
+        self.assertEqual(mmf_balance, Decimal("0.00"))
+        self.assertEqual(sunday["gross_sunday_income_kes"], Decimal("0.00"))
+        self.assertEqual(sunday["net_maintenance_balance_kes"], Decimal("0.00"))
+        self.assertEqual(project.contributions.filter(is_voided=False).count(), 0)
+        self.assertEqual(AuditLog.objects.filter(action="VOID").count(), len(entries))
+        self.assertEqual(TitheRecord.objects.filter(is_voided=True).count(), 1)
+        self.assertEqual(WelfareContribution.objects.filter(is_voided=True).count(), 1)

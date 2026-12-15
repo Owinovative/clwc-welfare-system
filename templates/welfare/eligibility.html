@@ -40,6 +40,9 @@
         <option value="{{ t.name }}" {% if tier_filter == t.name %}selected{% endif %}>{{ t.name }}</option>
       {% endfor %}
     </select>
+    <select name="group_rep" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm" aria-label="Filter group representative">
+      <option value="">All group reps</option>{% for rep in group_reps %}<option value="{{ rep }}" {% if group_rep_filter == rep %}selected{% endif %}>{{ rep }}</option>{% endfor %}
+    </select>
     <select name="standing" class="rounded border border-[#E5E7EB] bg-white px-3 py-1.5 text-sm">
       <option value="">All Eligibility Standings</option>
       <option value="ELIGIBLE" {% if status_filter == 'ELIGIBLE' %}selected{% endif %}>ELIGIBLE</option>

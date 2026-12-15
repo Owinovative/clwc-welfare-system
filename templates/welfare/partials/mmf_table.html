@@ -7,15 +7,15 @@
     </tr></thead>
     <tbody class="divide-y divide-slate-200">
       {% for r in rows %}
-        <tr class="{% if r.is_negative %}bg-rose-50{% endif %}">
+        <tr class="{% if r.is_negative %}bg-rose-50{% endif %} {% if r.txn.is_voided %}text-slate-400 line-through{% endif %}">
           <td class="whitespace-nowrap">{{ r.txn.txn_date|date:"Y-m-d" }}</td>
-          <td class="font-semibold text-slate-900">{{ r.txn.txn_type }}</td>
+          <td class="font-semibold text-slate-900">{{ r.txn.txn_type }}{% if r.txn.is_voided %}<span class="status-pill ml-1">VOIDED</span>{% endif %}</td>
           <td class="font-medium">{{ r.txn.reference }}</td>
           <td class="text-right">{{ r.txn.amount_kes|kes }}</td>
           <td class="text-right font-semibold">{{ r.txn.signed_mmf_impact|kes }}</td>
           <td class="text-right font-bold">{{ r.running_mmf_balance|kes }}</td>
           <td>{{ r.txn.approved_by }}</td><td>{{ r.txn.notes|default:"-" }}</td>
-          {% if perm_finances %}<td class="text-right"><a href="{% url 'welfare:mmf_edit' r.txn.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a></td>{% endif %}
+          {% if perm_finances %}<td class="text-right">{% if not r.txn.is_voided %}<a href="{% url 'core:void_financial_record' 'mmf-transaction' r.txn.pk %}?next={{ request.get_full_path|urlencode }}" class="font-semibold text-rose-700 hover:underline">Void</a>{% endif %}<a href="{% url 'welfare:mmf_edit' r.txn.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a></td>{% endif %}
         </tr>
       {% empty %}<tr><td colspan="9" class="empty-table-cell">{% include "partials/_empty_table_state.html" with message="No transactions match these filters." can_add=perm_finances action_label="Log transaction" action_drawer="mmf-entry-drawer" %}</td></tr>{% endfor %}
     </tbody>

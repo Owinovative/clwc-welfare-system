@@ -42,15 +42,15 @@
 </div>
 
 {% if perm_members %}
-<dialog id="member-entry-drawer" data-entry-drawer aria-labelledby="member-entry-title">
-  <div class="drawer-heading"><h2 id="member-entry-title">New member</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+<dialog id="member-entry-drawer" data-entry-drawer aria-labelledby="member-entry-title" {% if editing %}data-auto-open{% endif %}>
+  <div class="drawer-heading"><h2 id="member-entry-title">{% if editing %}Edit member{% else %}New member{% endif %}</h2><button type="button" class="drawer-close" aria-label="Close drawer" data-close-drawer><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div class="drawer-content">
 <section class="bg-white border border-[#E5E7EB] rounded">
   <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-    <h2 class="text-sm font-bold text-slate-900">Register Member or General Congregant</h2>
+    <h2 class="text-sm font-bold text-slate-900">{% if editing %}Update congregation profile{% else %}Register Member or General Congregant{% endif %}</h2>
     <span class="text-xs text-slate-500">Unique Member ID &amp; Full Name enforced</span>
   </div>
-  <form id="member-entry-form" method="post" hx-post="{% url 'core:members' %}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4">
+  <form id="member-entry-form" method="post" hx-post="{{ request.get_full_path }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button[type='submit']" class="p-5 space-y-4">
     {% csrf_token %}
     {% if form.non_field_errors %}
       <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
@@ -100,7 +100,7 @@
       </div>
       <div class="sm:col-span-2 flex items-end justify-end">
         <button type="submit" class="rounded bg-[#0F172A] px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-          <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>Save member
+          <svg class="submit-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="42 20"/></svg>{% if editing %}Save changes{% else %}Save member{% endif %}
         </button>
       </div>
     </div>

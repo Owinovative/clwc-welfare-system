@@ -521,3 +521,80 @@ class WelfareLedgerPaginationHTTPTests(TestCase):
                 full_page = self.client.get(url, secure=True)
                 self.assertEqual(full_page.status_code, 200)
                 self.assertContains(full_page, "<!doctype html")
+
+
+class WelfareRapidEntryTests(TestCase):
+    def setUp(self):
+        ensure_welfare_defaults()
+        tier = WelfareTier.objects.get(name="Men")
+        self.member = Member.objects.create(
+            member_id="RAPID-WLF-001", full_name="Rapid Welfare Member", is_welfare_member=True, tier=tier,
+        )
+        user = User.objects.create_user(
+            username="rapid_welfare_treasurer", email="rapid-welfare@clwc.org", password="StrongPassword!2026",
+        )
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        profile.role = RoleChoices.TREASURER
+        profile.save()
+        profile.sync_group_membership()
+        self.client.force_login(user)
+
+    def test_welfare_save_and_add_another_keeps_month_date_and_method_sticky(self):
+        response = self.client.post(
+            reverse("welfare:contributions"),
+            {
+                "payment_date": "2026-12-15", "member": self.member.pk, "month_covered": "2026-12",
+                "payment_method": "Cash", "transaction_ref": "", "base_amount_kes": "250.00",
+                "topup_amount_kes": "0.00", "recorded_by": "Treasurer", "save_and_add_another": "on",
+            },
+            HTTP_HX_REQUEST="true", secure=True,
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertIn("batch=1", response["HX-Redirect"])
+        refreshed = self.client.get(response["HX-Redirect"], secure=True)
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(refreshed.context["form"]["payment_date"].value(), "2026-12-15")
+        self.assertEqual(refreshed.context["form"]["month_covered"].value(), "2026-12")
+        self.assertEqual(refreshed.context["form"]["payment_method"].value(), "Cash")
+        self.assertEqual(refreshed.context["batch_count"], "1")
+        self.assertFalse(refreshed.context["form"]["member"].value())
+        self.assertFalse(refreshed.context["form"]["base_amount_kes"].value())
+        self.assertFalse(refreshed.context["form"]["transaction_ref"].value())
+        self.assertContains(refreshed, "toast-success")
+
+
+class GroupRepFollowUpTests(TestCase):
+    def setUp(self):
+        settings = ensure_welfare_defaults()
+        settings.welfare_start_date = date(2020, 1, 1)
+        settings.probation_months = 3
+        settings.save()
+        self.men = WelfareTier.objects.get(name="Men")
+        self.ladies = WelfareTier.objects.get(name="Ladies")
+        self.duke_member = Member.objects.create(
+            member_id="REP-DUKE-001", full_name="Duke Group Filter Member", is_welfare_member=True, tier=self.men,
+            join_date=date(2020, 1, 1),
+        )
+        self.jackie_member = Member.objects.create(
+            member_id="REP-JACKIE-001", full_name="Jackie Group Filter Member", is_welfare_member=True, tier=self.ladies,
+            join_date=date(2020, 1, 1),
+        )
+        self.user = User.objects.create_superuser(
+            username="group_rep_admin", email="group-rep@clwc.org", password="StrongPassword!2026",
+        )
+        self.client.force_login(self.user)
+
+    def test_group_rep_filter_and_arrears_reminder_use_church_payment_details(self):
+        from apps.core.models import ChurchProfile
+
+        profile = ChurchProfile.load()
+        profile.welfare_paybill_or_till = "123456"
+        profile.welfare_account_name = "Welfare Pool"
+        profile.save()
+        url = reverse("welfare:eligibility")
+        response = self.client.get(url + "?group_rep=Duke&standing=IN+ARREARS", secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Duke Group Filter Member")
+        self.assertNotContains(response, "Jackie Group Filter Member")
+        self.assertContains(response, "Copy WhatsApp reminder")
+        self.assertContains(response, "123456")

@@ -26,7 +26,7 @@
           <td class="px-4 py-2.5 text-slate-600">{{ d.notes|default:"-" }}</td>
           {% if perm_members %}
             <td class="px-4 py-2.5 text-right">
-              <a href="{% url 'core:dependant_edit' d.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
+              <a href="{% url 'core:dependants' %}?edit={{ d.pk }}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
             </td>
           {% endif %}
         </tr>

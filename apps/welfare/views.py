@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.core.audit import diff_snapshots, record_audit_log, snapshot_instance
-from apps.core.models import AuditLog, Member, RoleChoices
+from apps.core.models import AuditLog, ChurchProfile, Member, RoleChoices
 from apps.core.pagination import (
     has_active_filters,
     is_htmx_fragment,
@@ -156,16 +156,33 @@ def contributions_view(request) -> HttpResponse:
                 request,
                 f"Recorded receipt {contrib.receipt_no} for {contrib.member.full_name} (KES {contrib.total_paid_kes:,.2f}).",
             )
+            if form.cleaned_data.get("save_and_add_another"):
+                batch_key = f"rapid-welfare-{request.user.pk}"
+                batch_count = request.session.get(batch_key, 0) + 1
+                request.session[batch_key] = batch_count
+                return redirect_after_form(request, "welfare:contributions", query_params={
+                    "batch": "1", "batch_count": batch_count,
+                    "month_covered": form.cleaned_data["month_covered"],
+                    "payment_date": form.cleaned_data["payment_date"].isoformat(),
+                    "payment_method": form.cleaned_data["payment_method"],
+                })
+            request.session.pop(f"rapid-welfare-{request.user.pk}", None)
             return redirect_after_form(request, "welfare:contributions")
     else:
-        form = WelfareContributionForm(default_recorder=_actor_label(request.user))
+        initial = {}
+        if request.GET.get("batch") == "1":
+            initial = {key: request.GET[key] for key in ("month_covered", "payment_date", "payment_method") if request.GET.get(key)}
+        form = WelfareContributionForm(initial=initial, default_recorder=_actor_label(request.user))
 
     q = (request.GET.get("q") or "").strip()
     month_filter = (request.GET.get("month") or "").strip()
     method_filter = (request.GET.get("method") or "").strip()
     hygiene_filter = (request.GET.get("hygiene") or "").strip()
 
+    show_voided = request.GET.get("show_voided") == "1"
     qs = WelfareContribution.objects.select_related("member", "member__tier")
+    if not show_voided:
+        qs = qs.filter(is_voided=False)
     if month_filter:
         qs = qs.filter(month_covered=month_filter)
     if method_filter:
@@ -192,6 +209,7 @@ def contributions_view(request) -> HttpResponse:
         (
             c.total_paid_kes
             for c in WelfareContribution.objects.filter(
+                is_voided=False,
                 payment_date__year=today.year,
                 payment_date__month=today.month,
             )
@@ -215,6 +233,8 @@ def contributions_view(request) -> HttpResponse:
         "page_obj": page_obj,
         "per_page": per_page,
         "filters_active": has_active_filters(request),
+        "show_voided": show_voided,
+        "batch_count": request.GET.get("batch_count", ""),
     }
     if request.method == "POST" and form.errors:
         return render_form_error(request, "welfare/contributions.html", ctx, "contribution-entry-form")
@@ -290,7 +310,8 @@ def mmf_treasury_view(request) -> HttpResponse:
     else:
         form = MMFTransactionForm(default_approver=_actor_label(request.user))
 
-    rows, has_negative, current_balance = get_mmf_ledger_with_running_balance()
+    show_voided = request.GET.get("show_voided") == "1"
+    rows, has_negative, current_balance = get_mmf_ledger_with_running_balance(include_voided=show_voided)
     q = (request.GET.get("q") or "").strip()
     type_filter = (request.GET.get("type") or "").strip()
     month_filter = (request.GET.get("month") or "").strip()
@@ -324,6 +345,7 @@ def mmf_treasury_view(request) -> HttpResponse:
             "page_obj": page_obj,
             "per_page": per_page,
             "filters_active": has_active_filters(request),
+            "show_voided": show_voided,
         }
     if request.method == "POST" and form.errors:
         return render_form_error(request, "welfare/mmf_treasury.html", ctx, "mmf-entry-form")
@@ -402,7 +424,10 @@ def disbursements_view(request) -> HttpResponse:
 
     q = (request.GET.get("q") or "").strip()
     fund_filter = (request.GET.get("fund") or "").strip()
+    show_voided = request.GET.get("show_voided") == "1"
     qs = WelfareDisbursement.objects.select_related("member").order_by("-disbursement_date", "-id")
+    if not show_voided:
+        qs = qs.filter(is_voided=False)
     if fund_filter:
         qs = qs.filter(fund_source=fund_filter)
     if q:
@@ -420,7 +445,7 @@ def disbursements_view(request) -> HttpResponse:
         qs = qs.filter(expense_category=category_filter)
     if len(month_filter) == 7 and month_filter[4] == "-" and month_filter[:4].isdigit() and month_filter[5:].isdigit():
         qs = qs.filter(disbursement_date__year=int(month_filter[:4]), disbursement_date__month=int(month_filter[5:]))
-    all_rows, over_cap_count = get_disbursements_with_cap_check(settings_obj=cfg, queryset=qs)
+    all_rows, over_cap_count = get_disbursements_with_cap_check(settings_obj=cfg, queryset=qs, include_voided=show_voided)
     page_obj, per_page = paginate(request, all_rows)
     rows = page_obj.object_list
     snap = compute_welfare_dashboard_snapshot()
@@ -440,6 +465,7 @@ def disbursements_view(request) -> HttpResponse:
             "page_obj": page_obj,
             "per_page": per_page,
             "filters_active": has_active_filters(request),
+            "show_voided": show_voided,
         }
     if request.method == "POST" and form.errors:
         return render_form_error(request, "welfare/disbursements.html", ctx, "disbursement-entry-form")
@@ -496,6 +522,7 @@ def eligibility_view(request) -> HttpResponse:
     q = (request.GET.get("q") or "").strip()
     tier_filter = (request.GET.get("tier") or "").strip()
     status_filter = (request.GET.get("standing") or "").strip()
+    group_rep_filter = (request.GET.get("group_rep") or "").strip()
 
     all_rows = compute_welfare_eligibility_rows(settings_obj=cfg)
     filtered_rows = compute_welfare_eligibility_rows(
@@ -504,6 +531,11 @@ def eligibility_view(request) -> HttpResponse:
         tier_filter=tier_filter,
         eligibility_filter=status_filter,
     )
+    if group_rep_filter:
+        filtered_rows = [
+            row for row in filtered_rows
+            if row.member.tier and row.member.tier.group_rep == group_rep_filter
+        ]
 
     kpis = {
         "eligible": sum(1 for r in all_rows if r.eligibility_status in {"ELIGIBLE", "ELIGIBLE (OVERRIDE)"}),
@@ -523,6 +555,9 @@ def eligibility_view(request) -> HttpResponse:
         "q": q,
         "tier_filter": tier_filter,
         "status_filter": status_filter,
+        "group_rep_filter": group_rep_filter,
+        "group_reps": WelfareTier.objects.exclude(group_rep="").values_list("group_rep", flat=True).distinct().order_by("group_rep"),
+        "church_profile": ChurchProfile.load(),
         "page_obj": page_obj,
         "per_page": per_page,
         "filters_active": has_active_filters(request),
@@ -554,7 +589,7 @@ def member_statement_view(request) -> HttpResponse:
     if selected_member:
         standing = compute_single_member_eligibility(selected_member, settings_obj=cfg)
         dependants = list(selected_member.dependants.all().order_by("dependant_id"))
-        contributions = list(selected_member.welfare_contributions.all().order_by("-payment_date", "-id"))
+        contributions = list(selected_member.welfare_contributions.filter(is_voided=False).order_by("-payment_date", "-id"))
         for c in contributions:
             c.computed_status = c.compute_payment_status(cfg)
 

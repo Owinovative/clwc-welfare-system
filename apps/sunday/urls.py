@@ -3,6 +3,7 @@
 from django.urls import path
 
 from . import views
+from . import operations
 
 app_name = "sunday"
 
@@ -18,4 +19,10 @@ urlpatterns = [
     path("maintenance-expenses/<int:pk>/edit/", views.maintenance_expense_edit_view, name="expense_edit"),
     path("exports/financial-report.pdf", views.export_report_pdf_view, name="export_report_pdf"),
     path("exports/sunday-maintenance.xlsx", views.export_workbook_xlsx_view, name="export_workbook_xlsx"),
+    path("projects/", operations.projects_view, name="projects"),
+    path("projects/<int:pk>/", operations.project_detail_view, name="project_detail"),
+    path("projects/<int:pk>/report.pdf", operations.operations_pdf_view, {"kind": "project"}, name="project_report_pdf"),
+    path("services/<str:service_date>/", operations.sunday_service_detail_view, name="service_detail"),
+    path("services/<str:service_date>/banking-slip.pdf", operations.operations_pdf_view, {"kind": "sunday"}, name="banking_slip_pdf"),
+    path("maintenance-expenses/<int:pk>/voucher.pdf", operations.operations_pdf_view, {"kind": "voucher"}, name="expense_voucher_pdf"),
 ]

@@ -6,6 +6,7 @@ from django import forms
 from django.utils import timezone
 
 from apps.core.models import Member
+from apps.core.forms import MemberChoiceField
 
 from .models import (
     LookupOption,
@@ -25,6 +26,8 @@ CHECKBOX_CLS = "h-4 w-4 rounded border-[#E5E7EB] text-[#7E1315] focus:ring-[#7E1
 
 
 class WelfareContributionForm(forms.ModelForm):
+    save_and_add_another = forms.BooleanField(required=False, label="Save & add another")
+    member = MemberChoiceField(queryset=Member.objects.none(), widget=forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}))
     receipt_no = forms.CharField(
         required=False,
         max_length=32,
@@ -48,7 +51,7 @@ class WelfareContributionForm(forms.ModelForm):
         ]
         widgets = {
             "payment_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
-            "member": forms.Select(attrs={"class": INPUT_CLS}),
+            "member": forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}),
             "month_covered": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "YYYY-MM (e.g., 2026-12)"}),
             "transaction_ref": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "M-PESA SMS code / Receipt ref"}),
             "base_amount_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0"}),
@@ -94,6 +97,7 @@ class MMFTransactionForm(forms.ModelForm):
 
 
 class WelfareDisbursementForm(forms.ModelForm):
+    member = MemberChoiceField(queryset=Member.objects.none(), required=False, widget=forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}))
     event_id = forms.CharField(
         required=False,
         max_length=40,
@@ -124,7 +128,7 @@ class WelfareDisbursementForm(forms.ModelForm):
         ]
         widgets = {
             "disbursement_date": forms.DateInput(attrs={"class": INPUT_CLS, "type": "date"}),
-            "member": forms.Select(attrs={"class": INPUT_CLS}),
+            "member": forms.Select(attrs={"class": INPUT_CLS, "data-searchable-member": "true"}),
             "non_member_name": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Only if Non-Member Compassion"}),
             "beneficiary_name": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Family / Couple / Payee"}),
             "amount_kes": forms.NumberInput(attrs={"class": INPUT_CLS, "step": "0.01", "min": "0.01"}),

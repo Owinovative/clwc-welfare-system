@@ -15,7 +15,7 @@
     </thead>
     <tbody class="divide-y divide-slate-200">
       {% for t in tithes %}
-        <tr class="hover:bg-slate-50">
+        <tr class="hover:bg-slate-50 {% if t.is_voided %}text-slate-400 line-through{% endif %}">
           <td class="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ t.receipt_no }}</td>
           <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">{{ t.service_date|date:"Y-m-d" }}</td>
           <td class="px-4 py-2.5 font-medium text-slate-900">
@@ -27,9 +27,12 @@
           <td class="px-4 py-2.5 text-right font-bold text-slate-900">{{ t.amount_kes|kes }}</td>
           <td class="px-4 py-2.5 text-slate-600">{{ t.recorded_by }}</td>
           <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-2">
+            {% if t.is_voided %}<span class="status-pill">VOIDED</span>{% endif %}
             <a href="{% url 'sunday:tithe_statement' %}?member={{ t.member.pk }}" class="font-semibold text-[#0F6A52] hover:underline">Statement</a>
+            {% if not t.is_voided %}<a href="{% url 'core:tithe_receipt_pdf' t.pk %}" class="font-semibold text-slate-700 hover:underline">Receipt PDF</a><button type="button" class="table-action" data-copy-text="{{ church_profile.church_name }} thanks {{ t.member.full_name }} for your tithe of KES {{ t.amount_kes|floatformat:2 }} on {{ t.service_date|date:'d M Y' }}. Receipt {{ t.receipt_no }}.">Copy WhatsApp receipt</button>{% endif %}
             {% if perm_finances %}
               <a href="{% url 'sunday:tithe_edit' t.pk %}" class="font-semibold text-slate-700 hover:underline">Edit</a>
+              {% if not t.is_voided %}<a href="{% url 'core:void_financial_record' 'tithe' t.pk %}?next={{ request.get_full_path|urlencode }}" class="font-semibold text-rose-700 hover:underline">Void</a>{% endif %}
             {% endif %}
           </td>
         </tr>

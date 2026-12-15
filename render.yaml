@@ -6,7 +6,7 @@ services:
     plan: free
     buildCommand: "./build.sh"
     startCommand: "gunicorn clwc_project.wsgi:application --workers 2 --threads 2 --max-requests 1000 --timeout 60"
-    healthCheckPath: "/healthz/"
+    healthCheckPath: "/healthz"
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"

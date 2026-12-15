@@ -162,7 +162,7 @@
       <tbody class="divide-y divide-slate-200">
         {% for s in snap.recent_services %}
           <tr>
-            <td class="px-3.5 py-2 font-bold text-slate-900">{{ s.service_code }}</td>
+            <td class="px-3.5 py-2 font-bold text-slate-900"><a href="{% url 'sunday:service_detail' s.service_date|date:'Y-m-d' %}">{{ s.service_code }}</a></td>
             <td class="px-3.5 py-2 text-slate-600">{{ s.service_date|date:"Y-m-d" }}</td>
             <td class="px-3.5 py-2 font-medium">{{ s.service_type }}</td>
             <td class="px-3.5 py-2 text-right">{{ s.attendance_count|default:"-" }}</td>
@@ -194,6 +194,7 @@
           <th class="px-4 py-2.5 font-semibold text-right">Bulk Service Offerings</th>
           <th class="px-4 py-2.5 font-semibold text-right">Gross Income</th>
           <th class="px-4 py-2.5 font-semibold text-right">Maintenance Spent</th>
+          <th class="px-4 py-2.5 font-semibold">Income / spend</th>
           <th class="px-4 py-2.5 font-semibold text-right">Net Surplus / Deficit</th>
         </tr>
       </thead>
@@ -205,12 +206,13 @@
             <td class="px-4 py-2 text-right">{{ m.offerings_kes|kes }}</td>
             <td class="px-4 py-2 text-right font-semibold">{{ m.gross_income_kes|kes }}</td>
             <td class="px-4 py-2 text-right">{{ m.maintenance_spent_kes|kes }}</td>
+            <td class="px-4 py-2"><div class="comparison-bars" aria-label="Income and maintenance spend"><i class="income-bar" style="width:{{ m.income_bar_pct }}%"></i><i class="spend-bar" style="width:{{ m.spend_bar_pct }}%"></i></div></td>
             <td class="px-4 py-2 text-right font-bold {% if m.net_surplus_kes < 0 %}text-rose-700{% else %}text-emerald-700{% endif %}">
               {{ m.net_surplus_kes|kes }}
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="empty-table-cell">
+          <tr><td colspan="7" class="empty-table-cell">
             {% if perm_finances %}
               {% url 'sunday:tithes' as activity_url %}{% include "partials/_empty_table_state.html" with message="No monthly activity recorded yet." can_add=True action_label="Open tithes" action_url=activity_url %}
             {% elif perm_sunday_services %}
@@ -226,6 +228,7 @@
           <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.offerings_kes|kes }}</td>
           <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.gross_income_kes|kes }}</td>
           <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.maintenance_spent_kes|kes }}</td>
+          <td class="px-4 py-2.5">Income / spend</td>
           <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.net_surplus_kes|kes }}</td>
         </tr>
       </tbody>

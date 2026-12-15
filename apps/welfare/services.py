@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import Count, DecimalField, Sum, Value
+from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -152,20 +152,18 @@ def compute_welfare_eligibility_rows(
         .select_related("tier")
         .annotate(
             sum_base=Coalesce(
-                Sum("welfare_contributions__base_amount_kes"),
+                Sum("welfare_contributions__base_amount_kes", filter=Q(welfare_contributions__is_voided=False)),
                 Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
             ),
             sum_topup=Coalesce(
-                Sum("welfare_contributions__topup_amount_kes"),
+                Sum("welfare_contributions__topup_amount_kes", filter=Q(welfare_contributions__is_voided=False)),
                 Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
             ),
-            contrib_count=Count("welfare_contributions"),
+            contrib_count=Count("welfare_contributions", filter=Q(welfare_contributions__is_voided=False)),
         )
         .order_by("member_id", "full_name")
     )
     if search_query:
-        from django.db.models import Q
-
         qs = qs.filter(
             Q(full_name__icontains=search_query)
             | Q(member_id__icontains=search_query)
@@ -198,7 +196,7 @@ def compute_single_member_eligibility(
 ) -> MemberEligibilityRow:
     cfg = settings_obj or ensure_welfare_defaults()
     today = as_of_date or timezone.localdate()
-    agg = member.welfare_contributions.aggregate(
+    agg = member.welfare_contributions.filter(is_voided=False).aggregate(
         sum_base=Coalesce(
             Sum("base_amount_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -226,14 +224,16 @@ class MMFLedgerRow:
     is_negative: bool
 
 
-def get_mmf_ledger_with_running_balance() -> tuple[list[MMFLedgerRow], bool, Decimal]:
+def get_mmf_ledger_with_running_balance(*, include_voided: bool = False) -> tuple[list[MMFLedgerRow], bool, Decimal]:
     """Return chronological MMF transactions with live running balance and negative alert flag."""
-    txns = list(MMFTransaction.objects.all().order_by("txn_date", "id"))
+    query = MMFTransaction.objects.all() if include_voided else MMFTransaction.objects.filter(is_voided=False)
+    txns = list(query.order_by("txn_date", "id"))
     running = ZERO
     has_negative = False
     rows: list[MMFLedgerRow] = []
     for txn in txns:
-        running = (running + txn.signed_mmf_impact).quantize(PENNY)
+        if not txn.is_voided:
+            running = (running + txn.signed_mmf_impact).quantize(PENNY)
         neg = running < ZERO
         if neg:
             has_negative = True
@@ -252,13 +252,15 @@ class DisbursementLedgerRow:
 def get_disbursements_with_cap_check(
     settings_obj: WelfareSettings | None = None,
     queryset=None,
+    *,
+    include_voided: bool = False,
 ) -> tuple[list[DisbursementLedgerRow], int]:
     """Compute cumulative Welfare Pool spend per `event_id` and return live `Cap_Check` status."""
     cfg = settings_obj or ensure_welfare_defaults()
 
     # Sum ALL Welfare Pool disbursements per event_id across the entire ledger
     pool_totals_qs = (
-        WelfareDisbursement.objects.filter(fund_source="Welfare Pool")
+        WelfareDisbursement.objects.filter(is_voided=False, fund_source="Welfare Pool")
         .values("event_id")
         .annotate(
             pool_sum=Coalesce(
@@ -272,15 +274,15 @@ def get_disbursements_with_cap_check(
         for item in pool_totals_qs
     }
 
-    qs = (
-        queryset
-        if queryset is not None
-        else WelfareDisbursement.objects.select_related("member").order_by("-disbursement_date", "-id")
-    )
+    qs = queryset if queryset is not None else WelfareDisbursement.objects.all().select_related("member").order_by("-disbursement_date", "-id")
+    qs = qs if include_voided else qs.filter(is_voided=False)
     rows: list[DisbursementLedgerRow] = []
     over_cap_count = 0
     for d in qs:
         ev_pool_total = pool_by_event.get(d.event_id, ZERO)
+        if d.is_voided:
+            rows.append(DisbursementLedgerRow(d, ev_pool_total, None, "VOIDED"))
+            continue
         if d.event_type == "Bereavement":
             cap_limit = cfg.default_bereavement_cap_kes
             cap_check = "OVER CAP" if ev_pool_total > cap_limit else "WITHIN CAP"
@@ -319,7 +321,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
     elig_rows = compute_welfare_eligibility_rows(as_of_date=today, settings_obj=cfg)
     active_elig_rows = [r for r in elig_rows if r.status == Member.Status.ACTIVE]
 
-    contrib_agg = WelfareContribution.objects.aggregate(
+    contrib_agg = WelfareContribution.objects.filter(is_voided=False).aggregate(
         base_sum=Coalesce(
             Sum("base_amount_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -338,7 +340,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
 
     mmf_by_type = {
         row["txn_type"]: (row["amt"] or ZERO).quantize(PENNY)
-        for row in MMFTransaction.objects.values("txn_type").annotate(
+        for row in MMFTransaction.objects.filter(is_voided=False).values("txn_type").annotate(
             amt=Coalesce(
                 Sum("amount_kes"),
                 Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -354,7 +356,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
 
     disb_by_fund = {
         row["fund_source"]: (row["amt"] or ZERO).quantize(PENNY)
-        for row in WelfareDisbursement.objects.values("fund_source").annotate(
+        for row in WelfareDisbursement.objects.filter(is_voided=False).values("fund_source").annotate(
             amt=Coalesce(
                 Sum("amount_kes"),
                 Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -423,7 +425,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
     )
 
     # Itemized Event Disbursements Matrix (Expense Category x Fund Source)
-    matrix_raw = WelfareDisbursement.objects.values("expense_category", "fund_source").annotate(
+    matrix_raw = WelfareDisbursement.objects.filter(is_voided=False).values("expense_category", "fund_source").annotate(
         amt=Coalesce(
             Sum("amount_kes"),
             Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -435,7 +437,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
     }
     expense_categories = list(DEFAULT_LOOKUPS["expense_category"])
     for extra_cat in (
-        WelfareDisbursement.objects.exclude(expense_category__in=expense_categories)
+        WelfareDisbursement.objects.filter(is_voided=False).exclude(expense_category__in=expense_categories)
         .values_list("expense_category", flat=True)
         .distinct()
     ):
@@ -467,7 +469,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
     for offset in range(-5, 1):
         m_start, m_end = _month_bounds(today, offset)
         c_sum = (
-            WelfareContribution.objects.filter(payment_date__gte=m_start, payment_date__lte=m_end).aggregate(
+            WelfareContribution.objects.filter(is_voided=False, payment_date__gte=m_start, payment_date__lte=m_end).aggregate(
                 s=Coalesce(
                     Sum("total_paid_kes"),
                     Value(ZERO, output_field=DecimalField(max_digits=12, decimal_places=2)),
@@ -479,6 +481,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
             WelfareDisbursement.objects.filter(
                 disbursement_date__gte=m_start,
                 disbursement_date__lte=m_end,
+                is_voided=False,
                 fund_source="Welfare Pool",
             ).aggregate(
                 s=Coalesce(
@@ -492,6 +495,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
             WelfareDisbursement.objects.filter(
                 disbursement_date__gte=m_start,
                 disbursement_date__lte=m_end,
+                is_voided=False,
             ).aggregate(
                 s=Coalesce(
                     Sum("amount_kes"),
@@ -527,7 +531,7 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
     chk2_ok = missing_override_reasons == 0
 
     dup_ref_groups = (
-        WelfareContribution.objects.exclude(transaction_ref="")
+        WelfareContribution.objects.filter(is_voided=False).exclude(transaction_ref="")
         .values("transaction_ref")
         .annotate(c=Count("id"))
         .filter(c__gt=1)
@@ -536,12 +540,14 @@ def compute_welfare_dashboard_snapshot(as_of_date: date | None = None) -> dict:
     chk3_ok = dup_ref_groups == 0
 
     missing_mpesa_refs = WelfareContribution.objects.filter(
+        is_voided=False,
         payment_method="M-PESA",
         transaction_ref="",
     ).count()
     chk4_ok = missing_mpesa_refs == 0
 
     invalid_member_contribs = WelfareContribution.objects.filter(
+        is_voided=False,
         member__is_welfare_member=False
     ).count()
     invalid_member_deps = Dependant.objects.filter(

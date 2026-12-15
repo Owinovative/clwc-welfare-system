@@ -126,6 +126,7 @@
     <input type="month" name="month" value="{{ month_filter }}" aria-label="Filter month">
     <select name="category" aria-label="Expense category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category }}" {% if category_filter == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select>
     <select name="per_page" aria-label="Rows per page"><option value="15" {% if per_page == 15 %}selected{% endif %}>15 / page</option><option value="25" {% if per_page == 25 %}selected{% endif %}>25 / page</option><option value="50" {% if per_page == 50 %}selected{% endif %}>50 / page</option></select>
+    {% if perm_finances %}<label class="filter-toggle"><input type="checkbox" name="show_voided" value="1" {% if show_voided %}checked{% endif %}> Show voided</label>{% endif %}
     <button type="submit" class="filter-apply">Apply</button>
     {% if filters_active %}<a class="filter-reset" href="{% url 'welfare:disbursements' %}">Reset</a>{% endif %}
   </form>

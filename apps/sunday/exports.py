@@ -434,7 +434,7 @@ def generate_sunday_maintenance_excel(*, as_of_date: date | None = None) -> byte
         1,
         ["Receipt_No", "Service_Date", "Member_ID", "Full_Name", "Payment_Method", "Transaction_Ref", "Amount_KES", "Recorded_By", "Notes"],
     )
-    tithes = list(TitheRecord.objects.select_related("member").order_by("service_date", "id"))
+    tithes = list(TitheRecord.objects.filter(is_voided=False).select_related("member").order_by("service_date", "id"))
     for idx, t in enumerate(tithes, start=2):
         ws_tit.cell(idx, 1, t.receipt_no).font = FONT_INPUT
         cd = ws_tit.cell(idx, 2, t.service_date)
@@ -479,7 +479,7 @@ def generate_sunday_maintenance_excel(*, as_of_date: date | None = None) -> byte
             "Counted_By_Secondary",
         ],
     )
-    services = list(SundayServiceOffering.objects.all().order_by("service_date", "id"))
+    services = list(SundayServiceOffering.objects.filter(is_voided=False).order_by("service_date", "id"))
     for idx, s in enumerate(services, start=2):
         ws_svc.cell(idx, 1, s.service_code).font = FONT_INPUT
         cd = ws_svc.cell(idx, 2, s.service_date)
@@ -519,7 +519,7 @@ def generate_sunday_maintenance_excel(*, as_of_date: date | None = None) -> byte
         1,
         ["Voucher_No", "Expense_Date", "Category", "Payee_Vendor", "Description", "Payment_Method", "Transaction_Ref", "Amount_KES", "Approved_By"],
     )
-    expenses = list(ChurchMaintenanceExpense.objects.all().order_by("expense_date", "id"))
+    expenses = list(ChurchMaintenanceExpense.objects.filter(is_voided=False).order_by("expense_date", "id"))
     for idx, e in enumerate(expenses, start=2):
         ws_exp.cell(idx, 1, e.voucher_no).font = FONT_INPUT
         cd = ws_exp.cell(idx, 2, e.expense_date)

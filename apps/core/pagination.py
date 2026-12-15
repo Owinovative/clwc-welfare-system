@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from urllib.parse import urlencode
 
 
 PAGE_SIZES = (15, 25, 50)
@@ -47,12 +48,18 @@ def render_form_error(request, template_name: str, context: dict, form_id: str) 
     return response
 
 
-def redirect_after_form(request, view_name: str) -> HttpResponse:
+def redirect_after_form(request, view_name: str, *, query_params: dict | None = None, **kwargs) -> HttpResponse:
     """Use a full-page redirect after HTMX form success, retaining PRG behavior."""
     if is_htmx_fragment(request):
         response = HttpResponse(status=204)
         from django.urls import reverse
 
-        response["HX-Redirect"] = reverse(view_name)
+        url = reverse(view_name, kwargs=kwargs or None)
+        if query_params:
+            url = f"{url}?{urlencode(query_params)}"
+        response["HX-Redirect"] = url
         return response
-    return redirect(view_name)
+    response = redirect(view_name, **kwargs)
+    if query_params:
+        response["Location"] = f"{response['Location']}?{urlencode(query_params)}"
+    return response

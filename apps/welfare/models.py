@@ -16,6 +16,8 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.models import VoidableFinancialRecord
+
 MONTH_COVERED_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 DEFAULT_TIERS = [
@@ -194,7 +196,7 @@ def get_lookup_choices(category: str) -> list[tuple[str, str]]:
     return items
 
 
-class WelfareContribution(models.Model):
+class WelfareContribution(VoidableFinancialRecord):
     """Welfare Contributions Ledger (`04_Contributions_Ledger`)."""
 
     receipt_no = models.CharField(max_length=32, unique=True, blank=True, db_index=True)
@@ -367,7 +369,7 @@ class WelfareContribution(models.Model):
         super().save(*args, **kwargs)
 
 
-class MMFTransaction(models.Model):
+class MMFTransaction(VoidableFinancialRecord):
     """Money Market Fund & Treasury Ledger (`05_MMF_Treasury`)."""
 
     class TxnType(models.TextChoices):
@@ -425,7 +427,7 @@ class MMFTransaction(models.Model):
         super().save(*args, **kwargs)
 
 
-class WelfareDisbursement(models.Model):
+class WelfareDisbursement(VoidableFinancialRecord):
     """Events & Disbursements Ledger (`06_Events_Disbursements`)."""
 
     event_id = models.CharField(max_length=40, blank=True, db_index=True)

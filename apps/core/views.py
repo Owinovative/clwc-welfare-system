@@ -5,12 +5,16 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
-from django.http import HttpResponse, JsonResponse
+from django.contrib.staticfiles.storage import staticfiles_storage
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q, Sum
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from django.utils import timezone
 
 from apps.sunday.services import compute_sunday_maintenance_dashboard
+from apps.sunday.models import ChurchProject
 from apps.welfare.models import WelfareTier, ensure_welfare_defaults
 from apps.welfare.services import compute_welfare_dashboard_snapshot
 
@@ -23,10 +27,12 @@ from .forms import (
     PastoralOverrideForm,
     StaffAccountForm,
 )
-from .models import AuditLog, Dependant, Member, RoleChoices, UserProfile
+from .models import AuditLog, ChurchAnnouncementEvent, ChurchProfile, Dependant, Member, RoleChoices, UserProfile, VisitorRecord
 from .permissions import (
+    can_manage_finances,
     can_manage_members,
     can_manage_pastoral_override,
+    can_manage_sunday_services,
     role_required,
 )
 
@@ -40,12 +46,23 @@ MEMBER_AUDIT_FIELDS = [
     "status",
     "pastoral_override",
     "override_reason",
+    "ministry_department",
+    "date_of_birth",
+    "marital_status",
+    "baptism_status",
+    "residential_area",
+    "emergency_contact_name",
+    "emergency_contact_phone",
 ]
 
 
 def healthz_view(request) -> JsonResponse:
     """Lightweight Render Free Tier healthcheck endpoint."""
-    return JsonResponse({"status": "ok", "service": "clwc-iphca"})
+    return JsonResponse({"status": "ok", "service": "clwc"})
+
+
+def favicon_view(request) -> HttpResponseRedirect:
+    return HttpResponseRedirect(staticfiles_storage.url("images/clwc-logo.jpeg"))
 
 
 def login_view(request) -> HttpResponse:
@@ -75,6 +92,13 @@ def home_view(request) -> HttpResponse:
     welfare_snap = compute_welfare_dashboard_snapshot()
     sunday_snap = compute_sunday_maintenance_dashboard()
     recent_logs = list(AuditLog.objects.select_related("user").all()[:8])
+    today = timezone.localdate()
+    birthdays = list(Member.objects.filter(date_of_birth__month=today.month, status=Member.Status.ACTIVE).order_by("date_of_birth", "full_name")[:8])
+    upcoming_events = list(ChurchAnnouncementEvent.objects.filter(is_active=True, event_date__gte=today).order_by("event_date", "start_time")[:6])
+    pending_visitors = list(VisitorRecord.objects.exclude(follow_up_status__in=[VisitorRecord.FollowUpStatus.JOINED, VisitorRecord.FollowUpStatus.RELOCATED]).order_by("visit_date")[:6])
+    active_projects = list(ChurchProject.objects.filter(status=ChurchProject.Status.ACTIVE).order_by("target_date", "name")[:4])
+    for project in active_projects:
+        project.raised = project.contributions.filter(is_voided=False).aggregate(total=Sum("amount_kes"))["total"] or 0
     return render(
         request,
         "core/home.html",
@@ -84,6 +108,14 @@ def home_view(request) -> HttpResponse:
             "welfare": welfare_snap,
             "sunday": sunday_snap,
             "recent_logs": recent_logs,
+            "upcoming_events": upcoming_events,
+            "birthdays": birthdays,
+            "pending_visitors": pending_visitors,
+            "active_projects": active_projects,
+            "can_record_finances": can_manage_finances(request.user),
+            "can_record_services": can_manage_sunday_services(request.user),
+            "can_manage_members": can_manage_members(request.user),
+            "church_profile": ChurchProfile.load(),
         },
     )
 
@@ -94,27 +126,30 @@ def member_list_view(request) -> HttpResponse:
     ensure_welfare_defaults()
     allow_edit = can_manage_members(request.user)
     allow_override = can_manage_pastoral_override(request.user)
+    editing = get_object_or_404(Member, pk=request.GET.get("edit")) if request.GET.get("edit", "").isdigit() else None
 
     if request.method == "POST":
         if not allow_edit:
             from django.core.exceptions import PermissionDenied
 
             raise PermissionDenied("Your role is not authorized to add members.")
-        form = MemberForm(request.POST, allow_override_edit=allow_override)
+        before = snapshot_instance(editing, MEMBER_AUDIT_FIELDS) if editing else None
+        form = MemberForm(request.POST, instance=editing, allow_override_edit=allow_override)
         if form.is_valid():
             member = form.save()
+            changes = diff_snapshots(before, snapshot_instance(member, MEMBER_AUDIT_FIELDS)) if before else snapshot_instance(member, MEMBER_AUDIT_FIELDS)
             record_audit_log(
                 user=request.user,
-                action="CREATE",
+                action="UPDATE" if editing else "CREATE",
                 instance=member,
                 fund_pillar=AuditLog.FundPillar.WELFARE if member.is_welfare_member else AuditLog.FundPillar.SUNDAY,
-                changes=snapshot_instance(member, MEMBER_AUDIT_FIELDS),
+                changes=changes,
                 request=request,
             )
-            messages.success(request, f"Registered {member.full_name} ({member.member_id}).")
+            messages.success(request, f"{'Updated' if editing else 'Registered'} {member.full_name} ({member.member_id}).")
             return redirect_after_form(request, "core:members")
     else:
-        form = MemberForm(allow_override_edit=allow_override)
+        form = MemberForm(instance=editing, allow_override_edit=allow_override)
 
     q = (request.GET.get("q") or "").strip()
     scope = (request.GET.get("scope") or "all").strip()
@@ -172,6 +207,7 @@ def member_list_view(request) -> HttpResponse:
         "fund_context": "SHARED",
         "members": members,
         "form": form,
+        "editing": editing,
         "tiers": WelfareTier.objects.all(),
         "dup_phones": dup_phones,
         "missing_reason_count": missing_reason_count,
@@ -194,6 +230,8 @@ def member_list_view(request) -> HttpResponse:
 @login_required
 @role_required(RoleChoices.SUPER_ADMIN, RoleChoices.TREASURER, RoleChoices.SECRETARY)
 def member_edit_view(request, pk: int) -> HttpResponse:
+    if not can_manage_members(request.user):
+        raise PermissionDenied("Your role cannot edit directory records.")
     member = get_object_or_404(Member, pk=pk)
     allow_override = can_manage_pastoral_override(request.user)
     before = snapshot_instance(member, MEMBER_AUDIT_FIELDS)
@@ -273,27 +311,29 @@ def dependant_list_view(request) -> HttpResponse:
     """Dependants Registry (`03_Dependants`)."""
     ensure_welfare_defaults()
     allow_edit = can_manage_members(request.user)
+    editing = get_object_or_404(Dependant, pk=request.GET.get("edit")) if request.GET.get("edit", "").isdigit() else None
 
     if request.method == "POST":
         if not allow_edit:
             from django.core.exceptions import PermissionDenied
 
             raise PermissionDenied("Your role is not authorized to add dependants.")
-        form = DependantForm(request.POST)
+        before = snapshot_instance(editing, ["dependant_id", "member", "dependant_name", "relationship", "date_added", "notes"]) if editing else None
+        form = DependantForm(request.POST, instance=editing)
         if form.is_valid():
             dep = form.save()
             record_audit_log(
                 user=request.user,
-                action="CREATE",
+                action="UPDATE" if editing else "CREATE",
                 instance=dep,
                 fund_pillar=AuditLog.FundPillar.WELFARE,
-                changes=snapshot_instance(dep, ["dependant_id", "member", "dependant_name", "relationship", "date_added"]),
+                changes=(diff_snapshots(before, snapshot_instance(dep, ["dependant_id", "member", "dependant_name", "relationship", "date_added", "notes"])) if before else snapshot_instance(dep, ["dependant_id", "member", "dependant_name", "relationship", "date_added", "notes"])),
                 request=request,
             )
-            messages.success(request, f"Added covered dependant {dep.dependant_name} ({dep.dependant_id}).")
+            messages.success(request, f"{'Updated' if editing else 'Added'} covered dependant {dep.dependant_name} ({dep.dependant_id}).")
             return redirect_after_form(request, "core:dependants")
     else:
-        form = DependantForm()
+        form = DependantForm(instance=editing)
 
     q = (request.GET.get("q") or "").strip()
     rel_filter = (request.GET.get("relationship") or "").strip()
@@ -322,6 +362,7 @@ def dependant_list_view(request) -> HttpResponse:
         "fund_context": "WELFARE",
         "dependants": dependants,
         "form": form,
+        "editing": editing,
         "stats": stats,
         "q": q,
         "rel_filter": rel_filter,
@@ -339,6 +380,8 @@ def dependant_list_view(request) -> HttpResponse:
 @login_required
 @role_required(RoleChoices.SUPER_ADMIN, RoleChoices.TREASURER, RoleChoices.SECRETARY)
 def dependant_edit_view(request, pk: int) -> HttpResponse:
+    if not can_manage_members(request.user):
+        raise PermissionDenied("Your role cannot edit directory records.")
     dep = get_object_or_404(Dependant, pk=pk)
     fields = ["dependant_id", "member", "dependant_name", "relationship", "date_added", "notes"]
     before = snapshot_instance(dep, fields)

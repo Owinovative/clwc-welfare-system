@@ -51,6 +51,17 @@ def status_cls(value: str) -> str:
     return "badge-slate"
 
 
+@register.filter
+def wa_phone(value) -> str:
+    """Normalize Kenyan mobile numbers for a WhatsApp click-to-chat link."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if digits.startswith("0") and len(digits) == 10:
+        return "254" + digits[1:]
+    if digits.startswith("254"):
+        return digits
+    return digits
+
+
 @register.simple_tag(takes_context=True)
 def querystring(context, **updates) -> str:
     """Return the current query string with selected keys replaced or removed."""
