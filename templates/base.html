@@ -1,0 +1,258 @@
+{% load static clwc_tags %}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CLWC IPHCA Treasury &amp; Stewardship{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'js/htmx.min.js' %}" defer></script>
+</head>
+<body class="h-full bg-[#F4F6F8] text-slate-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Top Header -->
+    <header class="no-print lg:hidden flex items-center justify-between bg-[#142033] text-white px-4 py-3 border-b-2 border-[#C68E17]">
+      <div class="flex items-center gap-3">
+        <img src="{% static 'images/clwc-logo.jpeg' %}" alt="CLWC IPHCA Logo" class="h-9 w-auto rounded bg-white p-0.5">
+        <div>
+          <div class="font-serif-display text-sm font-bold leading-tight">CLWC IPHCA</div>
+          <div class="text-xs text-slate-300">Treasury &amp; Welfare System</div>
+        </div>
+      </div>
+      <button type="button" id="mobile-nav-btn" aria-label="Toggle navigation menu"
+              onclick="document.getElementById('sidebar-drawer').classList.toggle('hidden'); document.getElementById('sidebar-backdrop').classList.toggle('hidden');"
+              class="rounded border border-slate-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
+        Menu
+      </button>
+    </header>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop"
+         onclick="document.getElementById('sidebar-drawer').classList.add('hidden'); this.classList.add('hidden');"
+         class="no-print hidden fixed inset-0 z-30 bg-slate-900/60 lg:hidden"></div>
+
+    <!-- Persistent Left Navigation Sidebar -->
+    <aside id="sidebar-drawer"
+           class="no-print hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 fixed lg:static inset-y-0 left-0 z-40 w-72 bg-[#142033] text-slate-100 border-r border-slate-800 overflow-y-auto">
+
+      <!-- Church Emblem Masthead -->
+      <div class="px-4 pt-4 pb-3 border-b-2 border-[#C68E17] bg-[#0F1929]">
+        <a href="{% url 'core:home' %}" class="flex items-center gap-3">
+          <div class="bg-white rounded p-1 border border-slate-300 shrink-0">
+            <img src="{% static 'images/clwc-logo.jpeg' %}" alt="CLWC IPHCA Emblem" class="h-11 w-auto object-contain">
+          </div>
+          <div class="min-w-0">
+            <div class="font-serif-display text-sm font-bold text-white leading-snug">Christian Life Worship Centre</div>
+            <div class="text-xs font-semibold text-[#EAB308]">IPHCA Stewardship</div>
+          </div>
+        </a>
+      </div>
+
+      <!-- Navigation Rail -->
+      <nav class="flex-1 px-3 py-4 space-y-5 text-sm">
+        <div>
+          <a href="{% url 'core:home' %}"
+             class="flex items-center justify-between px-3 py-2 rounded font-medium {% if active_nav == 'home' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-200 hover:bg-[#1D2D47]{% endif %}">
+            <span>Stewardship Overview</span>
+          </a>
+        </div>
+
+        <!-- PILLAR A: Welfare & MMF (Ring-Fenced) -->
+        <div>
+          <div class="px-3 pb-1.5 flex items-center justify-between text-xs font-semibold text-rose-300 border-b border-slate-800 mb-1.5">
+            <span>Church Welfare &amp; MMF</span>
+            <span class="rounded bg-[#7E1315] px-1.5 py-0.5 text-[10px] text-white">Fund A</span>
+          </div>
+          <ul class="space-y-0.5">
+            <li>
+              <a href="{% url 'welfare:dashboard' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_dashboard' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Welfare Dashboard
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'welfare:contributions' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_contributions' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Contributions Ledger
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'welfare:eligibility' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_eligibility' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Eligibility &amp; Arrears
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'welfare:mmf' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_mmf' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                MMF &amp; Treasury
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'welfare:disbursements' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_disbursements' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Events &amp; Disbursements
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'welfare:statement' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_statement' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Member Statement (PDF)
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'welfare:settings' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'welfare_settings' %}bg-white text-slate-900 font-semibold border-l-4 border-[#7E1315]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Welfare Rules &amp; Tiers
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- PILLAR B: Sunday & General Maintenance (Ring-Fenced) -->
+        <div>
+          <div class="px-3 pb-1.5 flex items-center justify-between text-xs font-semibold text-emerald-300 border-b border-slate-800 mb-1.5">
+            <span>Sunday &amp; Maintenance</span>
+            <span class="rounded bg-[#0F6A52] px-1.5 py-0.5 text-[10px] text-white">Fund B</span>
+          </div>
+          <ul class="space-y-0.5">
+            <li>
+              <a href="{% url 'sunday:dashboard' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_dashboard' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Maintenance Dashboard
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'sunday:tithes' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_tithes' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Per-Person Tithes
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'sunday:tithe_statement' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_tithe_statement' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Member Tithe Statement
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'sunday:offerings' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_offerings' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Sunday Service Offerings
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'sunday:expenses' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'sunday_expenses' %}bg-white text-slate-900 font-semibold border-l-4 border-[#0F6A52]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Maintenance Expenses
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Shared Directory & Governance -->
+        <div>
+          <div class="px-3 pb-1.5 text-xs font-semibold text-slate-400 border-b border-slate-800 mb-1.5">
+            Directory &amp; Governance
+          </div>
+          <ul class="space-y-0.5">
+            <li>
+              <a href="{% url 'core:members' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'members' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Members &amp; Congregants
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'core:dependants' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'dependants' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Covered Dependants
+              </a>
+            </li>
+            <li>
+              <a href="{% url 'core:audit_logs' %}"
+                 class="block px-3 py-1.5 rounded {% if active_nav == 'audit_logs' %}bg-white text-slate-900 font-semibold border-l-4 border-[#C68E17]{% else %}text-slate-300 hover:bg-[#1D2D47] hover:text-white{% endif %}">
+                Audit Trail &amp; Staff Roles
+              </a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <!-- Live 6-Point Integrity Status & Session Footer -->
+      <div class="p-3 border-t border-slate-800 bg-[#0F1929] space-y-2.5">
+        <a href="{% url 'welfare:dashboard' %}"
+           class="block text-center rounded px-2.5 py-1.5 text-xs font-semibold num-tabular {% if sidebar_health_score == 6 and not sidebar_has_variance %}bg-emerald-950 text-emerald-300 border border-emerald-700{% else %}bg-rose-950 text-rose-200 border border-rose-700{% endif %}">
+          {% if sidebar_health_score == 6 and not sidebar_has_variance %}
+            Welfare Audit Solid (6/6)
+          {% else %}
+            Check Welfare Audit ({{ sidebar_health_score }}/6)
+          {% endif %}
+        </a>
+        <div class="flex items-center justify-between text-xs text-slate-300 pt-1">
+          <div class="truncate pr-2">
+            <div class="font-semibold text-white truncate">{{ request.user.get_full_name|default:request.user.username }}</div>
+            <div class="text-[11px] text-slate-400">{{ user_role }}</div>
+          </div>
+          <form method="post" action="{% url 'core:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="rounded border border-slate-600 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800">
+              Sign out
+            </button>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Ring-Fenced Fund Context Banner -->
+      <div class="no-print border-b border-slate-300 bg-white px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        {% if fund_context == 'WELFARE' %}
+          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#7E1315]"></span>
+            <span class="font-semibold text-[#7E1315]">Fund A: Church Welfare &amp; MMF Pool</span>
+            <span class="hidden sm:inline text-slate-500">Strictly ring-fenced from Sunday Tithes, Offertories &amp; General Maintenance</span>
+          </div>
+        {% elif fund_context == 'SUNDAY' %}
+          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#0F6A52]"></span>
+            <span class="font-semibold text-[#0F6A52]">Fund B: Sunday Service &amp; General Church Maintenance</span>
+            <span class="hidden sm:inline text-slate-500">Strictly ring-fenced from Church Welfare Dues &amp; MMF Trust</span>
+          </div>
+        {% else %}
+          <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#142033]"></span>
+            <span class="font-semibold text-slate-800">CLWC IPHCA Dual-Fund Treasury &amp; Directory</span>
+            <span class="hidden sm:inline text-slate-500">Welfare Pool (Fund A) and Sunday Maintenance (Fund B) remain accounting-isolated</span>
+          </div>
+        {% endif %}
+        <div class="text-xs text-slate-500 num-tabular">
+          Role: <strong class="text-slate-800">{{ user_role }}</strong>
+        </div>
+      </div>
+
+      {% if messages %}
+        <div class="no-print px-4 sm:px-6 pt-4 space-y-2">
+          {% for message in messages %}
+            <div class="rounded border px-4 py-2.5 text-sm font-medium {% if message.tags == 'error' %}bg-rose-50 border-rose-300 text-rose-900{% elif message.tags == 'warning' %}bg-amber-50 border-amber-300 text-amber-900{% else %}bg-emerald-50 border-emerald-300 text-emerald-900{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="no-print border-t border-slate-300 bg-white px-4 sm:px-6 py-3 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+        <span>Christian Life Worship Centre (CLWC) - IPHCA Financial Stewardship Platform</span>
+        <span class="num-tabular">Currency: Kenya Shillings (KES) &bull; Exact Decimal Ledger</span>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Per-Sunday Bulk Service Offerings - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded p-5">
+  <h1 class="font-serif-display text-xl font-bold text-slate-900">Per-Sunday Bulk Service Offerings</h1>
+  <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+    Aggregate Sunday service collections (Offertory, Love Offerings, Thanksgiving) with enforced Cash + M-PESA/Bank channel reconciliation and dual-usher verification.
+  </p>
+</div>
+
+<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Sunday Offertory</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_offertory_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Love Offerings</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_love_offering_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Thanksgiving Offerings</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_thanksgiving_kes|kes }}</div>
+  </div>
+  <div class="p-4 bg-emerald-50/40">
+    <div class="text-xs text-[#0F6A52] font-bold">Total Service Offerings</div>
+    <div class="text-xl font-bold text-[#0F6A52] mt-1">{{ snap.total_bulk_offerings_kes|kes }}</div>
+  </div>
+</div>
+
+{% if perm_sunday_services %}
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-sm font-bold text-slate-900">Record Sunday Service Offering</h2>
+    <span id="live-split-status" class="text-xs font-semibold text-slate-600 num-tabular">
+      Cash + M-PESA/Bank must equal Offertory + Love + Thanksgiving
+    </span>
+  </div>
+  <form method="post" class="p-5 space-y-4" oninput="updateSundaySplitCheck()">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Service Code (optional)</label>
+        {{ form.service_code }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Service Date *</label>
+        {{ form.service_date }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Service Type *</label>
+        {{ form.service_type }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Attendance Count</label>
+        {{ form.attendance_count }}
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Sunday Offertory (KES) *</label>
+        {{ form.offertory_kes }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Love Offerings (KES) *</label>
+        {{ form.love_offering_kes }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Thanksgiving (KES) *</label>
+        {{ form.thanksgiving_kes }}
+      </div>
+      <div class="rounded border border-emerald-200 bg-emerald-50/50 px-3 py-2 flex flex-col justify-center num-tabular">
+        <span class="text-[11px] font-semibold text-[#0F6A52]">Auto-Calculated Service Total</span>
+        <span id="computed-offering-total" class="text-base font-bold text-[#0F6A52]">KES 0.00</span>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Cash Channel Split (KES) *</label>
+        {{ form.cash_amount_kes }}
+        {% if form.cash_amount_kes.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.cash_amount_kes.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">M-PESA / Bank Split (KES) *</label>
+        {{ form.mpesa_bank_amount_kes }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">M-PESA Batch / Paybill Ref</label>
+        {{ form.mpesa_batch_ref }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Primary Counter (Usher/Treas.) *</label>
+        {{ form.counted_by_primary }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Secondary Verifying Counter *</label>
+        {{ form.counted_by_secondary }}
+        {% if form.counted_by_secondary.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.counted_by_secondary.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+        {{ form.notes }}
+      </div>
+      <div class="flex items-end justify-end">
+        <button type="submit" class="rounded bg-[#0F6A52] px-5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
+          Save Service Offering
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+function updateSundaySplitCheck() {
+  const num = (id) => parseFloat(document.getElementById(id)?.value || "0") || 0;
+  const total = num("id_offertory_kes") + num("id_love_offering_kes") + num("id_thanksgiving_kes");
+  const split = num("id_cash_amount_kes") + num("id_mpesa_bank_amount_kes");
+  const totEl = document.getElementById("computed-offering-total");
+  const stEl = document.getElementById("live-split-status");
+  if (totEl) totEl.textContent = "KES " + total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  if (stEl) {
+    const diff = Math.abs(total - split);
+    if (diff < 0.005) {
+      stEl.textContent = "Channel Split Balanced (KES " + split.toFixed(2) + ")";
+      stEl.className = "text-xs font-bold text-emerald-700 num-tabular";
+    } else {
+      stEl.textContent = "Split Difference: KES " + (total - split).toFixed(2);
+      stEl.className = "text-xs font-bold text-rose-700 num-tabular";
+    }
+  }
+}
+document.addEventListener("DOMContentLoaded", updateSundaySplitCheck);
+</script>
+{% endif %}
+
+<section class="bg-white border border-slate-300 rounded overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead class="bg-[#142033] text-white">
+      <tr>
+        <th class="px-3.5 py-2.5 font-semibold">Service Code</th>
+        <th class="px-3.5 py-2.5 font-semibold">Date</th>
+        <th class="px-3.5 py-2.5 font-semibold">Type</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Att.</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Offertory</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Love Off.</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Thanksgiving</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Total</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Cash / Digital</th>
+        <th class="px-3.5 py-2.5 font-semibold">Verified Counters</th>
+        {% if perm_sunday_services %}<th class="px-3.5 py-2.5 font-semibold text-right">Edit</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for s in services %}
+        <tr class="hover:bg-slate-50">
+          <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ s.service_code }}</td>
+          <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ s.service_date|date:"Y-m-d" }}</td>
+          <td class="px-3.5 py-2.5 font-medium">{{ s.service_type }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ s.attendance_count|default:"-" }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ s.offertory_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ s.love_offering_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ s.thanksgiving_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right font-bold text-[#0F6A52]">{{ s.total_offering_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-600 whitespace-nowrap">{{ s.cash_amount_kes|kes }} / {{ s.mpesa_bank_amount_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-slate-700">{{ s.counted_by_primary }} &amp; {{ s.counted_by_secondary }}</td>
+          {% if perm_sunday_services %}
+            <td class="px-3.5 py-2.5 text-right">
+              <a href="{% url 'sunday:offering_edit' s.pk %}" class="font-semibold text-[#0F6A52] hover:underline">Edit</a>
+            </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="11" class="px-4 py-8 text-center text-slate-500">No Sunday service offerings posted yet.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

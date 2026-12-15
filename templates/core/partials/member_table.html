@@ -1,0 +1,84 @@
+{% load clwc_tags %}
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead class="bg-[#142033] text-white">
+      <tr>
+        <th class="px-3.5 py-2.5 font-semibold">Member ID</th>
+        <th class="px-3.5 py-2.5 font-semibold">Full Name</th>
+        <th class="px-3.5 py-2.5 font-semibold">Phone</th>
+        <th class="px-3.5 py-2.5 font-semibold">Category / Tier</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Monthly Rate</th>
+        <th class="px-3.5 py-2.5 font-semibold">Join Date</th>
+        <th class="px-3.5 py-2.5 font-semibold">Status</th>
+        <th class="px-3.5 py-2.5 font-semibold">Override / Hygiene</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for m in members %}
+        <tr class="hover:bg-slate-50">
+          <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ m.member_id }}</td>
+          <td class="px-3.5 py-2.5 font-medium text-slate-900">
+            {{ m.full_name }}
+            {% if m.dep_count %}
+              <span class="ml-1 text-[11px] text-slate-500">({{ m.dep_count }} dep)</span>
+            {% endif %}
+          </td>
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            {{ m.phone_number|default:"-" }}
+            {% if m.phone_number and m.phone_number in dup_phones %}
+              <span class="ml-1 rounded px-1.5 py-0.5 text-[10px] font-semibold badge-amber">Duplicate phone</span>
+            {% endif %}
+          </td>
+          <td class="px-3.5 py-2.5">
+            {% if m.is_welfare_member %}
+              <span class="rounded bg-rose-50 border border-rose-200 text-[#7E1315] px-2 py-0.5 font-semibold">
+                Welfare: {{ m.tier.name|default:"Unassigned" }}
+              </span>
+            {% else %}
+              <span class="rounded bg-emerald-50 border border-emerald-200 text-[#0F6A52] px-2 py-0.5 font-semibold">
+                General Congregant
+              </span>
+            {% endif %}
+          </td>
+          <td class="px-3.5 py-2.5 text-right font-medium">
+            {% if m.is_welfare_member %}{{ m.monthly_rate|kes }}{% else %}-{% endif %}
+          </td>
+          <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ m.join_date|date:"Y-m-d" }}</td>
+          <td class="px-3.5 py-2.5">
+            <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ m.status|status_cls }}">{{ m.status }}</span>
+          </td>
+          <td class="px-3.5 py-2.5">
+            {% if m.has_missing_override_reason %}
+              <span class="rounded px-2 py-0.5 text-[11px] font-semibold badge-red">MISSING REASON</span>
+            {% elif m.pastoral_override == 'Force Eligible' %}
+              <span class="rounded px-2 py-0.5 text-[11px] font-semibold badge-green" title="{{ m.override_reason }}">
+                Force Eligible
+              </span>
+            {% else %}
+              <span class="text-slate-500">OK</span>
+            {% endif %}
+          </td>
+          <td class="px-3.5 py-2.5 text-right whitespace-nowrap space-x-2">
+            {% if m.is_welfare_member %}
+              <a href="{% url 'welfare:statement' %}?member={{ m.pk }}" class="font-semibold text-[#7E1315] hover:underline">Welfare Stmt</a>
+            {% endif %}
+            <a href="{% url 'sunday:tithe_statement' %}?member={{ m.pk }}" class="font-semibold text-[#0F6A52] hover:underline">Tithes</a>
+            {% if perm_members %}
+              <a href="{% url 'core:member_edit' m.pk %}" class="font-semibold text-slate-700 hover:underline">Edit</a>
+            {% endif %}
+            {% if perm_pastoral_override and m.is_welfare_member %}
+              <a href="{% url 'core:member_override' m.pk %}" class="font-semibold text-amber-800 hover:underline">Override</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="9" class="px-4 py-8 text-center text-slate-500">
+            No members or congregants match the current filter.
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

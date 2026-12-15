@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}General Church Maintenance &amp; Operations Expenditure - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-serif-display text-xl font-bold text-slate-900">General Church Maintenance &amp; Operations Expenditure</h1>
+    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+      Sanctuary upkeep, utilities, sound &amp; media, grounds, pastoral ministry, and administrative expenses funded by Sunday &amp; General Church income.
+    </p>
+  </div>
+</div>
+
+<div class="bg-white border border-slate-300 rounded grid grid-cols-3 divide-x divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Gross Sunday Income</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.gross_sunday_income_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Maintenance Spent</div>
+    <div class="text-xl font-bold text-rose-800 mt-1">{{ snap.total_maintenance_spent_kes|kes }}</div>
+  </div>
+  <div class="p-4 bg-emerald-50/40">
+    <div class="text-xs text-[#0F6A52] font-bold">Net Maintenance Balance</div>
+    <div class="text-xl font-bold text-[#0F6A52] mt-1">{{ snap.net_maintenance_balance_kes|kes }}</div>
+  </div>
+</div>
+
+{% if perm_finances %}
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+    <h2 class="text-sm font-bold text-slate-900">Record Maintenance / Operations Expense Voucher</h2>
+  </div>
+  <form method="post" class="p-5 space-y-4">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Voucher No (optional)</label>
+        {{ form.voucher_no }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Expense Date *</label>
+        {{ form.expense_date }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Maintenance Category *</label>
+        {{ form.category }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Payee / Vendor *</label>
+        {{ form.payee_vendor }}
+        {% if form.payee_vendor.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.payee_vendor.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Description *</label>
+        {{ form.description }}
+        {% if form.description.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.description.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (KES) *</label>
+        {{ form.amount_kes }}
+        {% if form.amount_kes.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.amount_kes.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Method *</label>
+        {{ form.payment_method }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Transaction / Receipt Ref</label>
+        {{ form.transaction_ref }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Approved By *</label>
+        {{ form.approved_by }}
+      </div>
+      <div class="flex items-end justify-end">
+        <button type="submit" class="rounded bg-[#0F6A52] px-5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
+          Record Expense Voucher
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="bg-white border border-slate-300 rounded">
+  <form method="get" class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-3">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search voucher, vendor, or description..."
+           class="flex-1 min-w-[220px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="category" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Categories</option>
+      {% for val, lbl in categories %}
+        <option value="{{ val }}" {% if cat_filter == val %}selected{% endif %}>{{ lbl }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="rounded bg-[#142033] px-4 py-1.5 text-xs font-semibold text-white">Filter</button>
+  </form>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs num-tabular">
+      <thead class="bg-[#0F6A52] text-white">
+        <tr>
+          <th class="px-3.5 py-2.5 font-semibold">Voucher No</th>
+          <th class="px-3.5 py-2.5 font-semibold">Date</th>
+          <th class="px-3.5 py-2.5 font-semibold">Category</th>
+          <th class="px-3.5 py-2.5 font-semibold">Payee / Vendor</th>
+          <th class="px-3.5 py-2.5 font-semibold">Description</th>
+          <th class="px-3.5 py-2.5 font-semibold">Method / Ref</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Amount (KES)</th>
+          <th class="px-3.5 py-2.5 font-semibold">Approved By</th>
+          {% if perm_finances %}<th class="px-3.5 py-2.5 font-semibold text-right">Edit</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for e in expenses %}
+          <tr class="hover:bg-slate-50">
+            <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ e.voucher_no }}</td>
+            <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ e.expense_date|date:"Y-m-d" }}</td>
+            <td class="px-3.5 py-2.5 font-medium text-slate-800">{{ e.category }}</td>
+            <td class="px-3.5 py-2.5 font-semibold text-slate-900">{{ e.payee_vendor }}</td>
+            <td class="px-3.5 py-2.5 text-slate-700">{{ e.description }}</td>
+            <td class="px-3.5 py-2.5 whitespace-nowrap">{{ e.payment_method }} {% if e.transaction_ref %}({{ e.transaction_ref }}){% endif %}</td>
+            <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">{{ e.amount_kes|kes }}</td>
+            <td class="px-3.5 py-2.5 text-slate-600">{{ e.approved_by }}</td>
+            {% if perm_finances %}
+              <td class="px-3.5 py-2.5 text-right">
+                <a href="{% url 'sunday:expense_edit' e.pk %}" class="font-semibold text-[#0F6A52] hover:underline">Edit</a>
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="9" class="px-4 py-8 text-center text-slate-500">No general church maintenance expenses posted yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

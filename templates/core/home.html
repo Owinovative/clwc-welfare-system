@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Stewardship Overview - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#142033] rounded p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-serif-display text-xl sm:text-2xl font-bold text-slate-900">
+      Christian Life Worship Centre (IPHCA) Financial Stewardship
+    </h1>
+    <p class="text-sm text-slate-600 mt-0.5">
+      Two strictly ring-fenced church funds with exact KES decimal accounting and immutable audit logging.
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'core:members' %}" class="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+      Members &amp; Congregants
+    </a>
+    <a href="{% url 'core:audit_logs' %}" class="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+      Audit Trail
+    </a>
+  </div>
+</div>
+
+<!-- Side-by-Side Ring-Fenced Funds -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+  <!-- PILLAR A: CHURCH WELFARE & MMF -->
+  <section class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded flex flex-col justify-between">
+    <div>
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <span class="inline-block rounded bg-[#7E1315] px-2 py-0.5 text-[11px] font-semibold text-white mb-1">
+            Ring-Fenced Fund A
+          </span>
+          <h2 class="font-serif-display text-lg font-bold text-slate-900">Church Welfare &amp; MMF Treasury</h2>
+        </div>
+        <span class="rounded px-2.5 py-1 text-xs font-semibold num-tabular {% if welfare.health_score == 6 %}badge-green{% else %}badge-red{% endif %}">
+          Health {{ welfare.health_score }}/6
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 border-b border-slate-200 num-tabular">
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Net Welfare Pool Balance</div>
+          <div class="text-lg font-bold text-[#7E1315] mt-1">{{ welfare.net_welfare_pool_balance|kes }}</div>
+        </div>
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Current MMF Balance</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">{{ welfare.current_mmf_balance|kes }}</div>
+        </div>
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Operating Cash / M-PESA Float</div>
+          <div class="text-base font-semibold text-slate-900 mt-1">{{ welfare.operating_cash_float|kes }}</div>
+        </div>
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Active Welfare Members</div>
+          <div class="text-base font-semibold text-slate-900 mt-1">
+            {{ welfare.active_members_count }}
+            <span class="text-xs font-normal text-slate-500">({{ welfare.eligible_count }} eligible)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-5 space-y-2 text-xs text-slate-600">
+        <div class="flex justify-between num-tabular">
+          <span>Base Dues Collected:</span>
+          <strong class="text-slate-900">{{ welfare.base_dues_collected|kes }}</strong>
+        </div>
+        <div class="flex justify-between num-tabular">
+          <span>Voluntary Top-Ups:</span>
+          <strong class="text-slate-900">{{ welfare.voluntary_topups|kes }}</strong>
+        </div>
+        <div class="flex justify-between num-tabular">
+          <span>Welfare Pool Disbursed:</span>
+          <strong class="text-slate-900">{{ welfare.welfare_pool_disbursed|kes }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
+      <a href="{% url 'welfare:dashboard' %}" class="rounded bg-[#7E1315] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
+        Open Welfare Dashboard
+      </a>
+      <a href="{% url 'welfare:contributions' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Record Contribution
+      </a>
+      <a href="{% url 'welfare:statement' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Member Statement
+      </a>
+    </div>
+  </section>
+
+  <!-- PILLAR B: SUNDAY SERVICE & GENERAL MAINTENANCE -->
+  <section class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded flex flex-col justify-between">
+    <div>
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <span class="inline-block rounded bg-[#0F6A52] px-2 py-0.5 text-[11px] font-semibold text-white mb-1">
+            Ring-Fenced Fund B
+          </span>
+          <h2 class="font-serif-display text-lg font-bold text-slate-900">Sunday Service &amp; Church Maintenance</h2>
+        </div>
+        <span class="rounded px-2.5 py-1 text-xs font-semibold num-tabular {% if not sunday.has_float_variance %}badge-green{% else %}badge-amber{% endif %}">
+          {% if not sunday.has_float_variance %}Float Balanced{% else %}Check Float{% endif %}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-2 divide-x divide-y divide-slate-200 border-b border-slate-200 num-tabular">
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Net Maintenance Balance</div>
+          <div class="text-lg font-bold text-[#0F6A52] mt-1">{{ sunday.net_maintenance_balance_kes|kes }}</div>
+        </div>
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Gross Sunday Income</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">{{ sunday.gross_sunday_income_kes|kes }}</div>
+        </div>
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">Per-Person Tithes Collected</div>
+          <div class="text-base font-semibold text-slate-900 mt-1">{{ sunday.total_tithes_kes|kes }}</div>
+        </div>
+        <div class="p-4">
+          <div class="text-xs text-slate-500 font-medium">General Maintenance Spent</div>
+          <div class="text-base font-semibold text-slate-900 mt-1">{{ sunday.total_maintenance_spent_kes|kes }}</div>
+        </div>
+      </div>
+
+      <div class="p-5 space-y-2 text-xs text-slate-600">
+        <div class="flex justify-between num-tabular">
+          <span>Sunday Offertory:</span>
+          <strong class="text-slate-900">{{ sunday.total_offertory_kes|kes }}</strong>
+        </div>
+        <div class="flex justify-between num-tabular">
+          <span>Love Offerings:</span>
+          <strong class="text-slate-900">{{ sunday.total_love_offering_kes|kes }}</strong>
+        </div>
+        <div class="flex justify-between num-tabular">
+          <span>Thanksgiving Offerings:</span>
+          <strong class="text-slate-900">{{ sunday.total_thanksgiving_kes|kes }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-2">
+      <a href="{% url 'sunday:dashboard' %}" class="rounded bg-[#0F6A52] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
+        Open Maintenance Dashboard
+      </a>
+      <a href="{% url 'sunday:tithes' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Record Tithe
+      </a>
+      <a href="{% url 'sunday:offerings' %}" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+        Record Sunday Service
+      </a>
+    </div>
+  </section>
+</div>
+
+<!-- Recent Immutable Audit Trail -->
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="text-sm font-bold text-slate-900">Recent Immutable Audit Trail</h2>
+    <a href="{% url 'core:audit_logs' %}" class="text-xs font-semibold text-[#7E1315] hover:underline">View full audit register</a>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs num-tabular">
+      <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+        <tr>
+          <th class="px-4 py-2.5 font-semibold">Timestamp</th>
+          <th class="px-4 py-2.5 font-semibold">User (Role)</th>
+          <th class="px-4 py-2.5 font-semibold">Fund Pillar</th>
+          <th class="px-4 py-2.5 font-semibold">Action</th>
+          <th class="px-4 py-2.5 font-semibold">Record</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for log in recent_logs %}
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2 text-slate-600 whitespace-nowrap">{{ log.timestamp|date:"Y-m-d H:i" }}</td>
+            <td class="px-4 py-2 font-medium text-slate-900">{{ log.username_snapshot }} <span class="text-slate-500">({{ log.role_snapshot }})</span></td>
+            <td class="px-4 py-2">
+              <span class="rounded px-2 py-0.5 text-[11px] font-semibold {% if log.fund_pillar == 'WELFARE' %}bg-rose-50 text-[#7E1315] border border-rose-200{% elif log.fund_pillar == 'SUNDAY_MAINTENANCE' %}bg-emerald-50 text-[#0F6A52] border border-emerald-200{% else %}badge-slate{% endif %}">
+                {{ log.get_fund_pillar_display }}
+              </span>
+            </td>
+            <td class="px-4 py-2 font-semibold text-slate-800">{{ log.action }}</td>
+            <td class="px-4 py-2 text-slate-700">{{ log.model_name }}: {{ log.object_repr }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" class="px-4 py-6 text-center text-slate-500">No audit trail entries recorded yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

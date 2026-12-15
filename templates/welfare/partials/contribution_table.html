@@ -1,0 +1,61 @@
+{% load clwc_tags %}
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead class="bg-[#7E1315] text-white">
+      <tr>
+        <th class="px-3.5 py-2.5 font-semibold">Receipt No</th>
+        <th class="px-3.5 py-2.5 font-semibold">Date</th>
+        <th class="px-3.5 py-2.5 font-semibold">Member</th>
+        <th class="px-3.5 py-2.5 font-semibold">Tier / Rate</th>
+        <th class="px-3.5 py-2.5 font-semibold">Month</th>
+        <th class="px-3.5 py-2.5 font-semibold">Method / Ref</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Base</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Top-Up</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Total Paid</th>
+        <th class="px-3.5 py-2.5 font-semibold">Status</th>
+        {% if perm_finances %}<th class="px-3.5 py-2.5 font-semibold text-right">Action</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for c in contributions %}
+        <tr class="hover:bg-slate-50">
+          <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ c.receipt_no }}</td>
+          <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ c.payment_date|date:"Y-m-d" }}</td>
+          <td class="px-3.5 py-2.5 font-medium text-slate-900">
+            {{ c.member.full_name }}
+            <span class="text-slate-500">({{ c.member.member_id }})</span>
+          </td>
+          <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">
+            {{ c.member.tier.name }} ({{ c.member.monthly_rate|kes }})
+          </td>
+          <td class="px-3.5 py-2.5 font-medium">{{ c.month_covered }}</td>
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            <span class="font-medium">{{ c.payment_method }}</span>:
+            {% if c.is_missing_mpesa_ref %}
+              <span class="rounded px-1.5 py-0.5 text-[10px] font-bold badge-amber">MISSING REF</span>
+            {% else %}
+              <span class="text-slate-700">{{ c.transaction_ref|default:"-" }}</span>
+            {% endif %}
+          </td>
+          <td class="px-3.5 py-2.5 text-right">{{ c.base_amount_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ c.topup_amount_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">{{ c.total_paid_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ c.computed_status|status_cls }}">
+              {{ c.computed_status }}
+            </span>
+          </td>
+          {% if perm_finances %}
+            <td class="px-3.5 py-2.5 text-right">
+              <a href="{% url 'welfare:contribution_edit' c.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
+            </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="11" class="px-4 py-8 text-center text-slate-500">No welfare contributions recorded yet.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

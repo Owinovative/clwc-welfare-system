@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Members &amp; Congregants Directory - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#142033] rounded p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-serif-display text-xl font-bold text-slate-900">Member &amp; Congregant Directory</h1>
+    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+      Enrolled Welfare Members (accrue monthly dues &amp; coverage) and General Church Congregants (eligible for Tithes with zero welfare arrears).
+    </p>
+  </div>
+</div>
+
+{% if dup_phones or missing_reason_count > 0 %}
+  <div class="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-900 font-medium">
+    Directory Hygiene Alert:
+    {% if dup_phones %}{{ dup_phones|length }} duplicate phone number(s) flagged below.{% endif %}
+    {% if missing_reason_count > 0 %}{{ missing_reason_count }} Force Eligible override(s) missing a documented pastoral reason.{% endif %}
+  </div>
+{% endif %}
+
+<!-- Flat 2D Metric Ledger Strip -->
+<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-5 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Directory</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ stats.total_all }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Active Welfare</div>
+    <div class="text-xl font-bold text-emerald-700 mt-1">{{ stats.welfare_active }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Inactive / Suspended</div>
+    <div class="text-xl font-bold text-amber-700 mt-1">{{ stats.welfare_inactive_suspended }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">General Congregants</div>
+    <div class="text-xl font-bold text-[#0F6A52] mt-1">{{ stats.general_congregants }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Pastoral Overrides</div>
+    <div class="text-xl font-bold text-[#7E1315] mt-1">{{ stats.pastoral_overrides }}</div>
+  </div>
+</div>
+
+{% if perm_members %}
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+    <h2 class="text-sm font-bold text-slate-900">Register Member or General Congregant</h2>
+    <span class="text-xs text-slate-500">Unique Member ID &amp; Full Name enforced</span>
+  </div>
+  <form method="post" class="p-5 space-y-4">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Member ID (optional)</label>
+        {{ form.member_id }}
+        {% if form.member_id.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.member_id.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+        {{ form.full_name }}
+        {% if form.full_name.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.full_name.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
+        {{ form.phone_number }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Join / Registration Date *</label>
+        {{ form.join_date }}
+      </div>
+      <div class="flex items-center gap-2.5 pt-5">
+        {{ form.is_welfare_member }}
+        <label for="{{ form.is_welfare_member.id_for_label }}" class="text-xs font-semibold text-slate-800">
+          Enrolled in Church Welfare Pool
+        </label>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Welfare Tier</label>
+        {{ form.tier }}
+        {% if form.tier.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.tier.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+        {{ form.status }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Pastoral Override</label>
+        {{ form.pastoral_override }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Pastoral Override Reason</label>
+        {{ form.override_reason }}
+        {% if form.override_reason.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.override_reason.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="sm:col-span-2 flex items-end justify-end">
+        <button type="submit" class="rounded bg-[#142033] px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+          Save Directory Record
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<!-- Filter Bar + HTMX Table -->
+<section class="bg-white border border-slate-300 rounded">
+  <form method="get"
+        hx-get="{% url 'core:members' %}"
+        hx-target="#member-table-container"
+        hx-trigger="submit, keyup changed delay:300ms from:#member-search, change from:select"
+        class="p-4 border-b border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <input id="member-search" type="search" name="q" value="{{ q }}"
+           placeholder="Search name, ID, or phone..."
+           class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="scope" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="all" {% if scope == 'all' %}selected{% endif %}>All Directory Records</option>
+      <option value="welfare" {% if scope == 'welfare' %}selected{% endif %}>Welfare Members Only</option>
+      <option value="congregant" {% if scope == 'congregant' %}selected{% endif %}>General Congregants Only</option>
+    </select>
+    <select name="tier" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Welfare Tiers</option>
+      {% for t in tiers %}
+        <option value="{{ t.name }}" {% if tier_filter == t.name %}selected{% endif %}>{{ t.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Statuses</option>
+      <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+      <option value="Inactive" {% if status_filter == 'Inactive' %}selected{% endif %}>Inactive</option>
+      <option value="Suspended" {% if status_filter == 'Suspended' %}selected{% endif %}>Suspended</option>
+    </select>
+  </form>
+
+  <div id="member-table-container">
+    {% include "core/partials/member_table.html" %}
+  </div>
+</section>
+{% endblock %}

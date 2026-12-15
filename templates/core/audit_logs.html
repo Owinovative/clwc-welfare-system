@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Immutable Audit Trail &amp; Roles - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#142033] rounded p-5">
+  <h1 class="font-serif-display text-xl font-bold text-slate-900">Immutable Audit Trail &amp; Role Governance</h1>
+  <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+    Every financial entry, reconciliation, status update, and pastoral override is permanently recorded and protected against modification or deletion.
+  </p>
+</div>
+
+<!-- Assigned Staff Roles -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <section class="bg-white border border-slate-300 rounded lg:col-span-2">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+      <h2 class="text-sm font-bold text-slate-900">Authorized Church Officers &amp; Assigned Roles</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+          <tr>
+            <th class="px-4 py-2.5 font-semibold">Username</th>
+            <th class="px-4 py-2.5 font-semibold">Name / Email</th>
+            <th class="px-4 py-2.5 font-semibold">Church Role</th>
+            <th class="px-4 py-2.5 font-semibold">Title</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          {% for p in profiles %}
+            <tr>
+              <td class="px-4 py-2.5 font-bold text-slate-900">{{ p.user.username }}</td>
+              <td class="px-4 py-2.5 text-slate-700">{{ p.user.get_full_name|default:p.user.email }}</td>
+              <td class="px-4 py-2.5">
+                <span class="rounded px-2 py-0.5 text-[11px] font-semibold badge-slate">{{ p.effective_role }}</span>
+              </td>
+              <td class="px-4 py-2.5 text-slate-600">{{ p.title|default:"-" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if is_super %}
+  <section class="bg-white border border-slate-300 rounded">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+      <h2 class="text-sm font-bold text-slate-900">Provision Officer Account</h2>
+    </div>
+    <form method="post" class="p-4 space-y-3">
+      {% csrf_token %}
+      {% for field in staff_form %}
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="text-xs text-rose-700 mt-1">{{ field.errors|join:", " }}</p>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="w-full rounded bg-[#142033] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+        Create Officer Account
+      </button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+
+<!-- Immutable Audit Log Ledger -->
+<section class="bg-white border border-slate-300 rounded">
+  <form method="get" class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-3">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search actor, model, action, or record..."
+           class="flex-1 min-w-[220px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="pillar" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Fund Pillars</option>
+      <option value="WELFARE" {% if pillar == 'WELFARE' %}selected{% endif %}>Fund A: Welfare &amp; MMF</option>
+      <option value="SUNDAY_MAINTENANCE" {% if pillar == 'SUNDAY_MAINTENANCE' %}selected{% endif %}>Fund B: Sunday &amp; Maintenance</option>
+      <option value="SHARED" {% if pillar == 'SHARED' %}selected{% endif %}>Shared Directory &amp; Governance</option>
+    </select>
+    <button type="submit" class="rounded bg-[#142033] px-4 py-1.5 text-xs font-semibold text-white">Filter Logs</button>
+  </form>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs num-tabular">
+      <thead class="bg-[#142033] text-white">
+        <tr>
+          <th class="px-3.5 py-2.5 font-semibold">Timestamp</th>
+          <th class="px-3.5 py-2.5 font-semibold">Actor (Role)</th>
+          <th class="px-3.5 py-2.5 font-semibold">Pillar</th>
+          <th class="px-3.5 py-2.5 font-semibold">Action</th>
+          <th class="px-3.5 py-2.5 font-semibold">Model &amp; Object</th>
+          <th class="px-3.5 py-2.5 font-semibold">Recorded Changes (JSON)</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for log in logs %}
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="px-3.5 py-2.5 whitespace-nowrap text-slate-600">{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+            <td class="px-3.5 py-2.5 font-medium text-slate-900">{{ log.username_snapshot }} <span class="text-slate-500">({{ log.role_snapshot }})</span></td>
+            <td class="px-3.5 py-2.5 whitespace-nowrap">{{ log.get_fund_pillar_display }}</td>
+            <td class="px-3.5 py-2.5 font-bold text-slate-800">{{ log.action }}</td>
+            <td class="px-3.5 py-2.5 text-slate-800">{{ log.model_name }} &bull; {{ log.object_repr }}</td>
+            <td class="px-3.5 py-2.5 font-mono text-[11px] text-slate-600 max-w-md break-all">{{ log.changes_json }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="px-4 py-8 text-center text-slate-500">No audit entries match the filter.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

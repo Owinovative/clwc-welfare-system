@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Covered Dependants Registry - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded p-5">
+  <h1 class="font-serif-display text-xl font-bold text-slate-900">Covered Dependants Registry</h1>
+  <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+    Registered spouses, children, parents, and parents-in-law linked to enrolled Welfare Members.
+  </p>
+</div>
+
+<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Dependants</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ stats.total }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Spouses Covered</div>
+    <div class="text-xl font-bold text-[#7E1315] mt-1">{{ stats.spouses }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Children Covered</div>
+    <div class="text-xl font-bold text-emerald-700 mt-1">{{ stats.children }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Parents &amp; In-Laws</div>
+    <div class="text-xl font-bold text-slate-800 mt-1">{{ stats.parents_other }}</div>
+  </div>
+</div>
+
+{% if perm_members %}
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+    <h2 class="text-sm font-bold text-slate-900">Register Covered Dependant</h2>
+  </div>
+  <form method="post" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% csrf_token %}
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Dependant ID (optional)</label>
+      {{ form.dependant_id }}
+      {% if form.dependant_id.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.dependant_id.errors|join:", " }}</p>{% endif %}
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Sponsoring Welfare Member *</label>
+      {{ form.member }}
+      {% if form.member.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.member.errors|join:", " }}</p>{% endif %}
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Dependant Full Name *</label>
+      {{ form.dependant_name }}
+      {% if form.dependant_name.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.dependant_name.errors|join:", " }}</p>{% endif %}
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Relationship *</label>
+      {{ form.relationship }}
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Date Added *</label>
+      {{ form.date_added }}
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+      {{ form.notes }}
+    </div>
+    <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+      <button type="submit" class="rounded bg-[#7E1315] px-5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
+        Add Dependant
+      </button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="bg-white border border-slate-300 rounded">
+  <form method="get"
+        hx-get="{% url 'core:dependants' %}"
+        hx-target="#dependant-table-container"
+        hx-trigger="submit, keyup changed delay:300ms from:#dep-search"
+        class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-3">
+    <input id="dep-search" type="search" name="q" value="{{ q }}"
+           placeholder="Search dependant or sponsoring member..."
+           class="flex-1 min-w-[220px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <button type="submit" class="rounded border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+      Filter
+    </button>
+  </form>
+  <div id="dependant-table-container">
+    {% include "core/partials/dependant_table.html" %}
+  </div>
+</section>
+{% endblock %}

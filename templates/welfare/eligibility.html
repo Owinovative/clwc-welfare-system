@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Live Eligibility &amp; Arrears Monitor - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-serif-display text-xl font-bold text-slate-900">Live Eligibility &amp; Arrears Engine</h1>
+    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+      Dynamic calculation from Welfare Start Date ({{ settings.welfare_start_date|date:"Y-m-d" }}), Probation ({{ settings.probation_months }} mo), and Max Arrears ({{ settings.max_arrears_months }} mo). Inactive and Suspended members accrue zero arrears.
+    </p>
+  </div>
+</div>
+
+<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Eligible (incl. Override)</div>
+    <div class="text-xl font-bold text-emerald-700 mt-1">{{ kpis.eligible }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">In Probation</div>
+    <div class="text-xl font-bold text-amber-700 mt-1">{{ kpis.probation }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">In Arrears</div>
+    <div class="text-xl font-bold text-rose-700 mt-1">{{ kpis.in_arrears }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Active Arrears</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ kpis.total_arrears_kes|kes }}</div>
+  </div>
+</div>
+
+<section class="bg-white border border-slate-300 rounded">
+  <form method="get"
+        hx-get="{% url 'welfare:eligibility' %}"
+        hx-target="#eligibility-table-container"
+        hx-trigger="submit, keyup changed delay:300ms from:#elig-search, change from:select"
+        class="p-4 border-b border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <input id="elig-search" type="search" name="q" value="{{ q }}"
+           placeholder="Search member name or ID..."
+           class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="tier" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Welfare Groups</option>
+      {% for t in tiers %}
+        <option value="{{ t.name }}" {% if tier_filter == t.name %}selected{% endif %}>{{ t.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="standing" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Eligibility Standings</option>
+      <option value="ELIGIBLE" {% if status_filter == 'ELIGIBLE' %}selected{% endif %}>ELIGIBLE</option>
+      <option value="ELIGIBLE (OVERRIDE)" {% if status_filter == 'ELIGIBLE (OVERRIDE)' %}selected{% endif %}>ELIGIBLE (OVERRIDE)</option>
+      <option value="PROBATION" {% if status_filter == 'PROBATION' %}selected{% endif %}>PROBATION</option>
+      <option value="IN ARREARS" {% if status_filter == 'IN ARREARS' %}selected{% endif %}>IN ARREARS</option>
+      <option value="INACTIVE" {% if status_filter == 'INACTIVE' %}selected{% endif %}>INACTIVE</option>
+      <option value="SUSPENDED" {% if status_filter == 'SUSPENDED' %}selected{% endif %}>SUSPENDED</option>
+    </select>
+  </form>
+
+  <div id="eligibility-table-container">
+    {% include "welfare/partials/eligibility_table.html" %}
+  </div>
+</section>
+{% endblock %}

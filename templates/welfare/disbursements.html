@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Events &amp; Disbursements - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#7E1315] rounded p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-serif-display text-xl font-bold text-slate-900">Events &amp; Disbursements Ledger</h1>
+    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+      Itemized bereavement, wedding, and compassion payouts with cumulative per-event Welfare Pool cap monitoring.
+    </p>
+  </div>
+  <div class="text-xs text-slate-600 num-tabular">
+    Caps: Bereavement <strong>{{ settings.default_bereavement_cap_kes|kes }}</strong> &bull; Wedding <strong>{{ settings.default_wedding_cap_kes|kes }}</strong>
+  </div>
+</div>
+
+{% if over_cap_count > 0 %}
+  <div class="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-900">
+    Cap Alert: {{ over_cap_count }} disbursement line(s) belong to an event exceeding the Welfare Pool cap.
+  </div>
+{% endif %}
+
+<div class="bg-white border border-slate-300 rounded grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Disbursed (All Sources)</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_all_disbursed|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Welfare Pool Spend</div>
+    <div class="text-xl font-bold text-[#7E1315] mt-1">{{ snap.welfare_pool_disbursed|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Main Church Contribution</div>
+    <div class="text-xl font-bold text-slate-800 mt-1">{{ snap.main_church_disbursed|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Special Collections</div>
+    <div class="text-xl font-bold text-sky-800 mt-1">{{ snap.special_collection_disbursed|kes }}</div>
+  </div>
+</div>
+
+{% if perm_finances %}
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+    <h2 class="text-sm font-bold text-slate-900">Record Event Disbursement</h2>
+  </div>
+  <form method="post" class="p-5 space-y-4">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="rounded border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Event ID (optional or group)</label>
+        {{ form.event_id }}
+        {% if form.event_id.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.event_id.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Disbursement Date *</label>
+        {{ form.disbursement_date }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Event Type *</label>
+        {{ form.event_type }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Beneficiary Type *</label>
+        {{ form.beneficiary_type }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Welfare Member (if enrolled)</label>
+        {{ form.member }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Or Non-Member Name</label>
+        {{ form.non_member_name }}
+        {% if form.non_member_name.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.non_member_name.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Beneficiary / Family Description *</label>
+        {{ form.beneficiary_name }}
+        {% if form.beneficiary_name.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.beneficiary_name.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Fund Source *</label>
+        {{ form.fund_source }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Expense Category *</label>
+        {{ form.expense_category }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (KES) *</label>
+        {{ form.amount_kes }}
+        {% if form.amount_kes.errors %}<p class="text-xs text-rose-700 mt-1">{{ form.amount_kes.errors|join:", " }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Receipt / M-PESA Ref</label>
+        {{ form.receipt_ref }}
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Approved By *</label>
+        {{ form.approved_by }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+        {{ form.notes }}
+      </div>
+      <div class="flex items-end justify-end">
+        <button type="submit" class="rounded bg-[#7E1315] px-5 py-2 text-xs font-semibold text-white hover:bg-[#580D0E]">
+          Record Disbursement
+        </button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="bg-white border border-slate-300 rounded">
+  <form method="get" class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap gap-3">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search Event ID, beneficiary, or member..."
+           class="flex-1 min-w-[220px] rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+    <select name="fund" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+      <option value="">All Fund Sources</option>
+      <option value="Welfare Pool" {% if fund_filter == 'Welfare Pool' %}selected{% endif %}>Welfare Pool</option>
+      <option value="Main Church Contribution" {% if fund_filter == 'Main Church Contribution' %}selected{% endif %}>Main Church Contribution</option>
+      <option value="Special Collection" {% if fund_filter == 'Special Collection' %}selected{% endif %}>Special Collection</option>
+    </select>
+    <button type="submit" class="rounded bg-[#142033] px-4 py-1.5 text-xs font-semibold text-white">Filter</button>
+  </form>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs num-tabular">
+      <thead class="bg-[#142033] text-white">
+        <tr>
+          <th class="px-3.5 py-2.5 font-semibold">Event ID</th>
+          <th class="px-3.5 py-2.5 font-semibold">Date</th>
+          <th class="px-3.5 py-2.5 font-semibold">Type</th>
+          <th class="px-3.5 py-2.5 font-semibold">Member / ID</th>
+          <th class="px-3.5 py-2.5 font-semibold">Beneficiary</th>
+          <th class="px-3.5 py-2.5 font-semibold">Fund Source</th>
+          <th class="px-3.5 py-2.5 font-semibold">Category</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Amount</th>
+          <th class="px-3.5 py-2.5 font-semibold">Cap Check</th>
+          {% if perm_finances %}<th class="px-3.5 py-2.5 font-semibold text-right">Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for r in rows %}
+          <tr class="hover:bg-slate-50">
+            <td class="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ r.disbursement.event_id }}</td>
+            <td class="px-3.5 py-2.5 text-slate-600 whitespace-nowrap">{{ r.disbursement.disbursement_date|date:"Y-m-d" }}</td>
+            <td class="px-3.5 py-2.5 font-medium">{{ r.disbursement.event_type }}</td>
+            <td class="px-3.5 py-2.5">
+              {{ r.disbursement.display_member_name }}
+              <span class="text-slate-500">({{ r.disbursement.display_member_id }})</span>
+            </td>
+            <td class="px-3.5 py-2.5 text-slate-700">{{ r.disbursement.beneficiary_name }}</td>
+            <td class="px-3.5 py-2.5 font-medium">{{ r.disbursement.fund_source }}</td>
+            <td class="px-3.5 py-2.5 text-slate-600">{{ r.disbursement.expense_category }}</td>
+            <td class="px-3.5 py-2.5 text-right font-bold text-slate-900">{{ r.disbursement.amount_kes|kes }}</td>
+            <td class="px-3.5 py-2.5 whitespace-nowrap">
+              <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ r.cap_check|status_cls }}"
+                    title="Cumulative Event Welfare Pool Spend: {{ r.event_welfare_pool_total|kes }}">
+                {{ r.cap_check }}
+              </span>
+            </td>
+            {% if perm_finances %}
+              <td class="px-3.5 py-2.5 text-right">
+                <a href="{% url 'welfare:disbursement_edit' r.disbursement.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="10" class="px-4 py-8 text-center text-slate-500">No event disbursements recorded yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

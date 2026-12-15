@@ -1,0 +1,40 @@
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead class="bg-[#142033] text-white">
+      <tr>
+        <th class="px-4 py-2.5 font-semibold">Dependant ID</th>
+        <th class="px-4 py-2.5 font-semibold">Sponsoring Member</th>
+        <th class="px-4 py-2.5 font-semibold">Member ID</th>
+        <th class="px-4 py-2.5 font-semibold">Dependant Full Name</th>
+        <th class="px-4 py-2.5 font-semibold">Relationship</th>
+        <th class="px-4 py-2.5 font-semibold">Date Added</th>
+        <th class="px-4 py-2.5 font-semibold">Notes</th>
+        {% if perm_members %}<th class="px-4 py-2.5 font-semibold text-right">Action</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for d in dependants %}
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-bold text-slate-900">{{ d.dependant_id }}</td>
+          <td class="px-4 py-2.5 font-medium text-slate-900">{{ d.member.full_name }}</td>
+          <td class="px-4 py-2.5 text-slate-600">{{ d.member.member_id }}</td>
+          <td class="px-4 py-2.5 font-semibold text-slate-900">{{ d.dependant_name }}</td>
+          <td class="px-4 py-2.5">
+            <span class="rounded px-2 py-0.5 text-[11px] font-semibold badge-slate">{{ d.relationship }}</span>
+          </td>
+          <td class="px-4 py-2.5 text-slate-600">{{ d.date_added|date:"Y-m-d" }}</td>
+          <td class="px-4 py-2.5 text-slate-600">{{ d.notes|default:"-" }}</td>
+          {% if perm_members %}
+            <td class="px-4 py-2.5 text-right">
+              <a href="{% url 'core:dependant_edit' d.pk %}" class="font-semibold text-[#7E1315] hover:underline">Edit</a>
+            </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="8" class="px-4 py-8 text-center text-slate-500">No covered dependants registered yet.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

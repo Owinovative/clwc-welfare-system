@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@source "../templates";
+@source "../apps";
+
+@layer base {
+  :root {
+    --clwc-crimson: #7E1315;
+    --clwc-crimson-deep: #580D0E;
+    --clwc-emerald: #0F6A52;
+    --clwc-emerald-deep: #094837;
+    --clwc-navy: #142033;
+    --clwc-gold: #C68E17;
+    --clwc-canvas: #F4F6F8;
+  }
+
+  body {
+    background-color: var(--clwc-canvas);
+    color: #0F172A;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .font-serif-display {
+    font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  }
+
+  .num-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Flat 2D institutional status badges */
+.badge-green {
+  background-color: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+}
+
+.badge-amber {
+  background-color: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+
+.badge-red {
+  background-color: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid #FCA5A5;
+}
+
+.badge-slate {
+  background-color: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+}

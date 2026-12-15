@@ -1,0 +1,49 @@
+{% load clwc_tags %}
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead class="bg-[#142033] text-white">
+      <tr>
+        <th class="px-3.5 py-2.5 font-semibold">Member ID</th>
+        <th class="px-3.5 py-2.5 font-semibold">Full Name</th>
+        <th class="px-3.5 py-2.5 font-semibold">Tier</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Months</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Expected Base</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Base Paid</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Top-Ups</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Arrears</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Arrears (Mo)</th>
+        <th class="px-3.5 py-2.5 font-semibold">Eligibility Standing</th>
+        <th class="px-3.5 py-2.5 font-semibold text-right">Statement</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for r in rows %}
+        <tr class="hover:bg-slate-50">
+          <td class="px-3.5 py-2.5 font-bold text-slate-900">{{ r.member_id }}</td>
+          <td class="px-3.5 py-2.5 font-medium text-slate-900">{{ r.full_name }}</td>
+          <td class="px-3.5 py-2.5 text-slate-600">{{ r.tier_name }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ r.months_since_join }}</td>
+          <td class="px-3.5 py-2.5 text-right">{{ r.expected_base_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right font-medium">{{ r.total_base_paid_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right text-emerald-700">{{ r.total_topup_kes|kes }}</td>
+          <td class="px-3.5 py-2.5 text-right font-bold {% if r.arrears_kes > 0 %}text-rose-700{% else %}text-slate-700{% endif %}">
+            {{ r.arrears_kes|kes }}
+          </td>
+          <td class="px-3.5 py-2.5 text-right">{{ r.months_in_arrears }}</td>
+          <td class="px-3.5 py-2.5 whitespace-nowrap">
+            <span class="rounded px-2 py-0.5 text-[11px] font-bold {{ r.eligibility_status|status_cls }}">
+              {{ r.eligibility_status }}
+            </span>
+          </td>
+          <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
+            <a href="{% url 'welfare:statement' %}?member={{ r.member.pk }}" class="font-semibold text-[#7E1315] hover:underline">View / PDF</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="11" class="px-4 py-8 text-center text-slate-500">No enrolled Welfare Members match the filter.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

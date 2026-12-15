@@ -1,0 +1,43 @@
+{% load clwc_tags %}
+<div class="overflow-x-auto">
+  <table class="w-full text-left text-xs num-tabular">
+    <thead class="bg-[#0F6A52] text-white">
+      <tr>
+        <th class="px-4 py-2.5 font-semibold">Receipt No</th>
+        <th class="px-4 py-2.5 font-semibold">Service Date</th>
+        <th class="px-4 py-2.5 font-semibold">Member / Congregant</th>
+        <th class="px-4 py-2.5 font-semibold">Payment Method</th>
+        <th class="px-4 py-2.5 font-semibold">Transaction Ref</th>
+        <th class="px-4 py-2.5 font-semibold text-right">Amount (KES)</th>
+        <th class="px-4 py-2.5 font-semibold">Recorded By</th>
+        <th class="px-4 py-2.5 font-semibold text-right">Statement / Edit</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">
+      {% for t in tithes %}
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">{{ t.receipt_no }}</td>
+          <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">{{ t.service_date|date:"Y-m-d" }}</td>
+          <td class="px-4 py-2.5 font-medium text-slate-900">
+            {{ t.member.full_name }}
+            <span class="text-slate-500">({{ t.member.member_id }})</span>
+          </td>
+          <td class="px-4 py-2.5">{{ t.payment_method }}</td>
+          <td class="px-4 py-2.5 font-medium text-slate-700">{{ t.transaction_ref|default:"CASH" }}</td>
+          <td class="px-4 py-2.5 text-right font-bold text-slate-900">{{ t.amount_kes|kes }}</td>
+          <td class="px-4 py-2.5 text-slate-600">{{ t.recorded_by }}</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-2">
+            <a href="{% url 'sunday:tithe_statement' %}?member={{ t.member.pk }}" class="font-semibold text-[#0F6A52] hover:underline">Statement</a>
+            {% if perm_finances %}
+              <a href="{% url 'sunday:tithe_edit' t.pk %}" class="font-semibold text-slate-700 hover:underline">Edit</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="8" class="px-4 py-8 text-center text-slate-500">No per-person tithe receipts recorded yet.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

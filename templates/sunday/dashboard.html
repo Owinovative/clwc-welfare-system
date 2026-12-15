@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% load clwc_tags %}
+{% block title %}Sunday &amp; General Church Maintenance Dashboard - CLWC IPHCA{% endblock %}
+{% block content %}
+<div class="bg-white border border-slate-300 border-t-4 border-t-[#0F6A52] rounded p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="font-serif-display text-xl sm:text-2xl font-bold text-slate-900">
+      Sunday Service &amp; General Church Maintenance Dashboard
+    </h1>
+    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+      Ring-fenced accounting for Per-Person Tithes, Bulk Sunday Offerings, and General Church Operations as of {{ snap.as_of_date|date:"Y-m-d" }}.
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'sunday:export_report_pdf' %}"
+       class="rounded bg-[#0F6A52] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
+      Download 1-Page A4 PDF
+    </a>
+    <a href="{% url 'sunday:export_workbook_xlsx' %}"
+       class="rounded border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+      Export Excel Workbook (.xlsx)
+    </a>
+  </div>
+</div>
+
+<!-- 7 Core Ring-Fenced Metrics -->
+<div class="bg-white border border-slate-300 rounded grid grid-cols-2 lg:grid-cols-4 divide-x divide-y divide-slate-200 num-tabular">
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Tithes Collected</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_tithes_kes|kes }}</div>
+    <div class="text-[11px] text-slate-500 mt-0.5">{{ snap.tithes_count }} receipts &bull; {{ snap.distinct_tithers }} tithers</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Sunday Offertory</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_offertory_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Love Offerings</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_love_offering_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Total Thanksgiving</div>
+    <div class="text-xl font-bold text-slate-900 mt-1">{{ snap.total_thanksgiving_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">Gross Sunday &amp; Maint. Income</div>
+    <div class="text-xl font-bold text-emerald-800 mt-1">{{ snap.gross_sunday_income_kes|kes }}</div>
+  </div>
+  <div class="p-4">
+    <div class="text-xs text-slate-500 font-medium">General Maintenance Spent</div>
+    <div class="text-xl font-bold text-rose-800 mt-1">{{ snap.total_maintenance_spent_kes|kes }}</div>
+    <div class="text-[11px] text-slate-500 mt-0.5">{{ snap.vouchers_count }} expense vouchers</div>
+  </div>
+  <div class="p-4 lg:col-span-2 bg-emerald-50/50">
+    <div class="text-xs text-[#0F6A52] font-bold">Net General Church Maintenance Balance</div>
+    <div class="text-2xl font-bold text-[#0F6A52] mt-1">{{ snap.net_maintenance_balance_kes|kes }}</div>
+  </div>
+</div>
+
+<!-- Middle Grid: Maintenance Spend by Category + Real-World General Float Check -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <section class="lg:col-span-7 bg-white border border-slate-300 rounded">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900">Maintenance &amp; Operations Spend by Category</h2>
+      <a href="{% url 'sunday:expenses' %}" class="text-xs font-semibold text-[#0F6A52] hover:underline">Manage Vouchers</a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs num-tabular">
+        <thead class="bg-[#0F6A52] text-white">
+          <tr>
+            <th class="px-4 py-2.5 font-semibold">Expenditure Category</th>
+            <th class="px-4 py-2.5 font-semibold text-right">Amount Spent (KES)</th>
+            <th class="px-4 py-2.5 font-semibold text-right">Share</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          {% for c in snap.category_breakdown %}
+            <tr>
+              <td class="px-4 py-2 font-medium text-slate-900">{{ c.category }}</td>
+              <td class="px-4 py-2 text-right font-semibold">{{ c.amount_kes|kes }}</td>
+              <td class="px-4 py-2 text-right text-slate-600">{{ c.share_pct }}%</td>
+            </tr>
+          {% endfor %}
+          <tr class="bg-emerald-50/50 font-bold text-slate-900">
+            <td class="px-4 py-2.5">Total General Maintenance Spent</td>
+            <td class="px-4 py-2.5 text-right">{{ snap.total_maintenance_spent_kes|kes }}</td>
+            <td class="px-4 py-2.5 text-right">100.0%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Real-World General Church Cash / M-PESA / Bank Float Check -->
+  <section class="lg:col-span-5 bg-white border border-slate-300 rounded">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+      <h2 class="text-sm font-bold text-slate-900">General Church Cash &amp; M-PESA/Bank Float Check</h2>
+    </div>
+    <div class="p-5 space-y-3 text-xs num-tabular">
+      <div class="flex justify-between py-1 border-b border-slate-100">
+        <span class="text-slate-600">Expected General Cash Float (Ledger):</span>
+        <strong class="text-slate-900">{{ snap.expected_cash_float_kes|kes }}</strong>
+      </div>
+      <div class="flex justify-between py-1 border-b border-slate-100">
+        <span class="text-slate-600">Expected M-PESA / Bank Float (Ledger):</span>
+        <strong class="text-slate-900">{{ snap.expected_mpesa_bank_float_kes|kes }}</strong>
+      </div>
+      <div class="flex justify-between py-1 border-b border-slate-200">
+        <span class="font-semibold text-slate-800">Cash-on-Hand Variance:</span>
+        <span class="rounded px-2 py-0.5 font-bold {% if snap.cash_float_variance is None %}badge-slate{% elif snap.cash_float_variance == 0 %}badge-green{% else %}badge-red{% endif %}">
+          {{ snap.cash_float_variance|kes }}
+        </span>
+      </div>
+      <div class="flex justify-between py-1 border-b border-slate-200">
+        <span class="font-semibold text-slate-800">M-PESA / Bank Variance:</span>
+        <span class="rounded px-2 py-0.5 font-bold {% if snap.mpesa_bank_float_variance is None %}badge-slate{% elif snap.mpesa_bank_float_variance == 0 %}badge-green{% else %}badge-red{% endif %}">
+          {{ snap.mpesa_bank_float_variance|kes }}
+        </span>
+      </div>
+
+      {% if perm_finances %}
+        <form method="post" class="pt-2 space-y-3">
+          {% csrf_token %}
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Actual General Cash-on-Hand (KES)</label>
+            {{ recon_form.actual_cash_float_kes }}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Actual Church M-PESA / Bank Statement (KES)</label>
+            {{ recon_form.actual_mpesa_bank_float_kes }}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Reconciliation Reference</label>
+            {{ recon_form.reconciliation_notes }}
+          </div>
+          <button type="submit" class="w-full rounded bg-[#0F6A52] px-4 py-2 text-xs font-semibold text-white hover:bg-[#094837]">
+            Record General Fund Float Audit
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<!-- Weekly Sunday Service Register -->
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+    <h2 class="text-sm font-bold text-slate-900">Weekly Sunday Service Offering Register</h2>
+    <a href="{% url 'sunday:offerings' %}" class="text-xs font-semibold text-[#0F6A52] hover:underline">Open Full Register</a>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs num-tabular">
+      <thead class="bg-[#142033] text-white">
+        <tr>
+          <th class="px-3.5 py-2.5 font-semibold">Service Code</th>
+          <th class="px-3.5 py-2.5 font-semibold">Date</th>
+          <th class="px-3.5 py-2.5 font-semibold">Service Type</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Att.</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Offertory</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Love Off.</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Thanksgiving</th>
+          <th class="px-3.5 py-2.5 font-semibold text-right">Total</th>
+          <th class="px-3.5 py-2.5 font-semibold">Dual Counters</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for s in snap.recent_services %}
+          <tr>
+            <td class="px-3.5 py-2 font-bold text-slate-900">{{ s.service_code }}</td>
+            <td class="px-3.5 py-2 text-slate-600">{{ s.service_date|date:"Y-m-d" }}</td>
+            <td class="px-3.5 py-2 font-medium">{{ s.service_type }}</td>
+            <td class="px-3.5 py-2 text-right">{{ s.attendance_count|default:"-" }}</td>
+            <td class="px-3.5 py-2 text-right">{{ s.offertory_kes|kes }}</td>
+            <td class="px-3.5 py-2 text-right">{{ s.love_offering_kes|kes }}</td>
+            <td class="px-3.5 py-2 text-right">{{ s.thanksgiving_kes|kes }}</td>
+            <td class="px-3.5 py-2 text-right font-bold text-[#0F6A52]">{{ s.total_offering_kes|kes }}</td>
+            <td class="px-3.5 py-2 text-slate-600">{{ s.counted_by_primary }} &amp; {{ s.counted_by_secondary }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="9" class="px-4 py-6 text-center text-slate-500">No Sunday service offerings posted yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Monthly Sunday Income vs Maintenance Expenditure -->
+<section class="bg-white border border-slate-300 rounded">
+  <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+    <h2 class="text-sm font-bold text-slate-900">Monthly Sunday Income vs Maintenance Expenditure (Rolling 6 Months)</h2>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs num-tabular">
+      <thead class="bg-[#0F6A52] text-white">
+        <tr>
+          <th class="px-4 py-2.5 font-semibold">Month</th>
+          <th class="px-4 py-2.5 font-semibold text-right">Per-Person Tithes</th>
+          <th class="px-4 py-2.5 font-semibold text-right">Bulk Service Offerings</th>
+          <th class="px-4 py-2.5 font-semibold text-right">Gross Income</th>
+          <th class="px-4 py-2.5 font-semibold text-right">Maintenance Spent</th>
+          <th class="px-4 py-2.5 font-semibold text-right">Net Surplus / Deficit</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for m in snap.monthly_summary %}
+          <tr>
+            <td class="px-4 py-2 font-bold text-slate-900">{{ m.month_label }}</td>
+            <td class="px-4 py-2 text-right">{{ m.tithes_kes|kes }}</td>
+            <td class="px-4 py-2 text-right">{{ m.offerings_kes|kes }}</td>
+            <td class="px-4 py-2 text-right font-semibold">{{ m.gross_income_kes|kes }}</td>
+            <td class="px-4 py-2 text-right">{{ m.maintenance_spent_kes|kes }}</td>
+            <td class="px-4 py-2 text-right font-bold {% if m.net_surplus_kes < 0 %}text-rose-700{% else %}text-emerald-700{% endif %}">
+              {{ m.net_surplus_kes|kes }}
+            </td>
+          </tr>
+        {% endfor %}
+        <tr class="bg-slate-100 font-bold text-slate-900">
+          <td class="px-4 py-2.5">6-Month Total</td>
+          <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.tithes_kes|kes }}</td>
+          <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.offerings_kes|kes }}</td>
+          <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.gross_income_kes|kes }}</td>
+          <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.maintenance_spent_kes|kes }}</td>
+          <td class="px-4 py-2.5 text-right">{{ snap.monthly_totals.net_surplus_kes|kes }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
